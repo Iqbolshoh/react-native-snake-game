@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
-  Animated,
   Dimensions,
   SafeAreaView,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 import { colors, radius, spacing, typography } from '../theme';
 import * as haptics from '../haptics';
 import { getBest, saveBest, updateStats, getSettings } from '../storage';
+import { MODE_CONFIG, generateObstacles } from '../game/modes';
 import Countdown from '../components/Countdown';
 import PauseMenu from '../components/PauseMenu';
 import GameOverModal from '../components/GameOverModal';
@@ -50,18 +50,30 @@ const DIFFICULTY_SPEED = {
 
 // --- Yordamchi funksiyalar ---
 function randCell(exclude = []) {
-  while (true) {
+  const banned = new Set(exclude.map((c) => `${c.x},${c.y}`));
+  let attempts = 0;
+  while (attempts < 500) {
     const c = {
       x: Math.floor(Math.random() * COLS),
       y: Math.floor(Math.random() * ROWS),
     };
-    if (!exclude.some((e) => e.x === c.x && e.y === c.y)) return c;
+    if (!banned.has(`${c.x},${c.y}`)) return c;
+    attempts++;
   }
+  // Fallback — juda kam ehtimol
+  return { x: 0, y: 0 };
 }
 
 export default function GameScreen({ mode = 'classic', onExit }) {
+  const cfg = MODE_CONFIG[mode] || MODE_CONFIG.classic;
+
   const [snake, setSnake] = useState(INITIAL_SNAKE);
-  const [food, setFood] = useState({ x: 12, y: 12 });
+  const [obstacles, setObstacles] = useState(() =>
+    generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE),
+  );
+  const [food, setFood] = useState(() =>
+    randCell([...INITIAL_SNAKE, ...generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE)]),
+  );
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
   const [gameOver, setGameOver] = useState(false);
@@ -69,14 +81,21 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const [countdown, setCountdown] = useState(true);
   const [popups, setPopups] = useState([]);
   const [difficulty, setDifficulty] = useState('normal');
+  const [timeLeft, setTimeLeft] = useState(cfg.timeLimitSec);
 
   const dirRef = useRef(DIRS.RIGHT);
   const nextDirRef = useRef(DIRS.RIGHT);
   const startTimeRef = useRef(Date.now());
   const isRecordRef = useRef(false);
+  const applesRef = useRef(0);
 
   const speedCfg = DIFFICULTY_SPEED[difficulty];
   const speed = Math.max(speedCfg.min, speedCfg.start - score * 3);
+
+  const obstacleSet = useMemo(
+    () => new Set(obstacles.map((o) => `${o.x},${o.y}`)),
+    [obstacles],
+  );
 
   // Boshlang'ich yuklash
   useEffect(() => {
@@ -88,12 +107,10 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     })();
   }, []);
 
-  // Score o'zgarganda best'ni yangilash
+  // Rekord tekshirish
   useEffect(() => {
     if (score > best) {
-      if (!isRecordRef.current && score > 0) {
-        isRecordRef.current = true;
-      }
+      if (!isRecordRef.current && score > 0) isRecordRef.current = true;
       setBest(score);
       saveBest(score);
     }
@@ -104,7 +121,19 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     if (gameOver || paused || countdown) return;
     const id = setInterval(tick, speed);
     return () => clearInterval(id);
-  }, [gameOver, paused, countdown, food, speed, mode]);
+  }, [gameOver, paused, countdown, food, speed, mode, obstacles]);
+
+  // Time Attack taymer
+  useEffect(() => {
+    if (cfg.timeLimitSec === 0) return;
+    if (gameOver || paused || countdown) return;
+    if (timeLeft <= 0) {
+      endGame();
+      return;
+    }
+    const id = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
+    return () => clearTimeout(id);
+  }, [timeLeft, paused, countdown, gameOver, cfg.timeLimitSec]);
 
   const tick = useCallback(() => {
     setSnake((prev) => {
@@ -113,27 +142,27 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       let nx = head.x + dirRef.current.x;
       let ny = head.y + dirRef.current.y;
 
-      // Endless rejim: chetdan chiqib qaytadan kiradi
-      if (mode === 'endless') {
+      // Chetlar bilan ishlash
+      if (cfg.wrapEdges) {
         if (nx < 0) nx = COLS - 1;
         if (nx >= COLS) nx = 0;
         if (ny < 0) ny = ROWS - 1;
         if (ny >= ROWS) ny = 0;
-      } else {
-        // Devorga urilish
-        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
-          endGame();
-          return prev;
-        }
+      } else if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
+        endGame();
+        return prev;
       }
 
       const newHead = { x: nx, y: ny };
 
-      // O'ziga urilish (zen'da yo'q)
-      if (
-        mode !== 'zen' &&
-        prev.some((s) => s.x === newHead.x && s.y === newHead.y)
-      ) {
+      // To'siqqa urilish (zen'da ham o'ldiradi)
+      if (obstacleSet.has(`${nx},${ny}`)) {
+        endGame();
+        return prev;
+      }
+
+      // O'ziga urilish
+      if (cfg.dieOnSelf && prev.some((s) => s.x === nx && s.y === ny)) {
         endGame();
         return prev;
       }
@@ -143,17 +172,18 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       if (!ate) newSnake.pop();
       else {
         haptics.eat();
-        setScore((s) => s + 1);
-        setFood(randCell(newSnake));
-        // Score popup ovqat joyida chiqadi
+        applesRef.current += 1;
+        setScore((s) => s + 1 * cfg.scoreMultiplier);
+        setFood(randCell([...newSnake, ...obstacles]));
         const px = BOARD_PADDING + food.x * CELL + CELL / 2;
         const py = BOARD_PADDING + food.y * CELL + CELL / 2;
         const id = Date.now() + Math.random();
-        setPopups((p) => [...p, { id, x: px, y: py, value: '+1' }]);
+        const value = cfg.scoreMultiplier > 1 ? `+${cfg.scoreMultiplier}` : '+1';
+        setPopups((p) => [...p, { id, x: px, y: py, value }]);
       }
       return newSnake;
     });
-  }, [mode, food]);
+  }, [mode, food, obstacles, obstacleSet, cfg]);
 
   const endGame = () => {
     haptics.death();
@@ -162,7 +192,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     const durationMs = Date.now() - startTimeRef.current;
     updateStats({
       gamesPlayed: 1,
-      totalApples: score,
+      totalApples: applesRef.current,
       totalDeaths: 1,
       totalPlayTimeMs: durationMs,
     });
@@ -187,14 +217,18 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     .runOnJS(true);
 
   const restart = () => {
+    const newObstacles = generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE);
     setSnake(INITIAL_SNAKE);
-    setFood(randCell(INITIAL_SNAKE));
+    setObstacles(newObstacles);
+    setFood(randCell([...INITIAL_SNAKE, ...newObstacles]));
     setScore(0);
     setGameOver(false);
     setPaused(false);
     setCountdown(true);
     setPopups([]);
+    setTimeLeft(cfg.timeLimitSec);
     isRecordRef.current = false;
+    applesRef.current = 0;
     startTimeRef.current = Date.now();
     dirRef.current = DIRS.RIGHT;
     nextDirRef.current = DIRS.RIGHT;
@@ -222,21 +256,50 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             <Text style={styles.scoreLabel}>SCORE</Text>
             <Text style={styles.scoreVal}>{score}</Text>
           </View>
-          <View style={styles.scoreBox}>
-            <Text style={styles.scoreLabel}>BEST</Text>
-            <Text style={[styles.scoreVal, { color: colors.gold }]}>
-              {best}
-            </Text>
-          </View>
+          {cfg.timeLimitSec > 0 ? (
+            <View style={styles.scoreBox}>
+              <Text style={styles.scoreLabel}>TIME</Text>
+              <Text
+                style={[
+                  styles.scoreVal,
+                  timeLeft <= 10 && { color: colors.danger },
+                ]}
+              >
+                {timeLeft}s
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.scoreBox}>
+              <Text style={styles.scoreLabel}>BEST</Text>
+              <Text style={[styles.scoreVal, { color: colors.gold }]}>
+                {best}
+              </Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.iconBtn}>
-          <Text style={styles.modeTag}>{mode.toUpperCase()}</Text>
+          <Text style={styles.modeTag}>{cfg.label.toUpperCase()}</Text>
         </View>
       </View>
 
       <GestureDetector gesture={pan}>
         <View style={styles.board}>
+          {/* To'siqlar */}
+          {obstacles.map((o, i) => (
+            <View
+              key={`ob-${i}`}
+              style={[
+                styles.obstacle,
+                {
+                  left: BOARD_PADDING + o.x * CELL,
+                  top: BOARD_PADDING + o.y * CELL,
+                },
+              ]}
+            />
+          ))}
+
+          {/* Ovqat */}
           <View
             style={[
               styles.food,
@@ -246,6 +309,8 @@ export default function GameScreen({ mode = 'classic', onExit }) {
               },
             ]}
           />
+
+          {/* Ilon */}
           {snake.map((seg, i) => (
             <View
               key={i}
@@ -260,6 +325,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
               ]}
             />
           ))}
+
           {popups.map((p) => (
             <ScorePopup
               key={p.id}
@@ -273,7 +339,8 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       </GestureDetector>
 
       <Text style={styles.hint}>
-        Boshqarish uchun ekranda swipe qiling ⬆️ ⬇️ ⬅️ ➡️
+        Swipe qiling ⬆️ ⬇️ ⬅️ ➡️
+        {cfg.scoreMultiplier > 1 && `  •  ×${cfg.scoreMultiplier} bonus`}
       </Text>
 
       {countdown && <Countdown onDone={() => setCountdown(false)} />}
@@ -290,7 +357,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         <GameOverModal
           score={score}
           best={best}
-          apples={score}
+          apples={applesRef.current}
           isRecord={isRecordRef.current}
           onRestart={restart}
           onMenu={onExit}
@@ -392,6 +459,15 @@ const styles = StyleSheet.create({
     shadowColor: colors.danger,
     shadowOpacity: 0.9,
     shadowRadius: 6,
+  },
+  obstacle: {
+    position: 'absolute',
+    width: CELL - 1,
+    height: CELL - 1,
+    backgroundColor: '#475569',
+    borderColor: '#64748b',
+    borderWidth: 1,
+    borderRadius: 2,
   },
   hint: {
     color: colors.textMute,
