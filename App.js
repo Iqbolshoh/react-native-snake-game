@@ -10,6 +10,8 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import StatsScreen from './src/screens/StatsScreen';
 import AboutScreen from './src/screens/AboutScreen';
 import AchievementsScreen from './src/screens/AchievementsScreen';
+import ShopScreen from './src/screens/ShopScreen';
+import LeaderboardScreen from './src/screens/LeaderboardScreen';
 import TutorialOverlay from './src/components/TutorialOverlay';
 import { getBest, getSettings } from './src/storage';
 import { setHapticsEnabled } from './src/haptics';
@@ -70,9 +72,10 @@ export default function App() {
         return <AboutScreen onBack={() => setScreen('menu')} />;
       case 'achievements':
         return <AchievementsScreen onBack={() => setScreen('menu')} />;
-      // shop: keyingi commit'da to'ldiriladi
       case 'shop':
-        return <MenuScreen best={best} onNavigate={setScreen} />;
+        return <ShopScreen onBack={() => setScreen('menu')} />;
+      case 'leaderboard':
+        return <LeaderboardScreen onBack={() => setScreen('menu')} />;
       default:
         return <MenuScreen best={best} onNavigate={setScreen} />;
     }

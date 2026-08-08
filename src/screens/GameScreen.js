@@ -24,9 +24,11 @@ import {
   unlockAchievements,
   addCoins,
   addToLeaderboard,
+  getActiveSkin,
 } from '../storage';
 import { MODE_CONFIG, generateObstacles } from '../game/modes';
 import { evaluate as evalAch } from '../game/achievements';
+import { getSkin } from '../game/skins';
 import ComboBadge from '../components/ComboBadge';
 import { FOOD_TYPES, pickBonusFoodType } from '../game/foods';
 import {
@@ -152,6 +154,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const [difficulty, setDifficulty] = useState('normal');
   const [timeLeft, setTimeLeft] = useState(cfg.timeLimitSec);
   const [now, setNow] = useState(Date.now());
+  const [skin, setSkin] = useState(getSkin('classic'));
 
   const dirRef = useRef(DIRS.RIGHT);
   const nextDirRef = useRef(DIRS.RIGHT);
@@ -200,6 +203,8 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       haptics.setHapticsEnabled(s.haptics);
       sound.setSoundEnabled(s.sound);
       setBest(await getBest());
+      const skinId = await getActiveSkin();
+      setSkin(getSkin(skinId));
     })();
   }, []);
 
@@ -699,7 +704,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             // Gradient: 0 (bosh) → 1 (dum). Ranglararо interpolatsiya.
             const t = Math.min(1, i / Math.max(8, snake.length - 1));
             const shade = 1 - t * 0.55; // 1.0 → 0.45
-            const bg = i === 0 ? colors.primaryLight : blend(colors.primary, colors.bgDeep, t * 0.6);
+            const bg = i === 0 ? skin.head : blend(skin.body, skin.tail, t * 0.7);
             const opacity = (ghost ? 0.45 : 1) * shade;
             return (
               <View

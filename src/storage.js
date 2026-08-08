@@ -7,6 +7,8 @@ const KEYS = {
   ACHIEVEMENTS: '@snake:achievements',
   COINS: '@snake:coins',
   LEADERBOARD: '@snake:leaderboard',
+  OWNED_SKINS: '@snake:ownedSkins',
+  ACTIVE_SKIN: '@snake:activeSkin',
 };
 
 const DEFAULT_SETTINGS = {
@@ -148,6 +150,58 @@ export async function addToLeaderboard(mode, entry) {
     return all[mode];
   } catch {
     return [];
+  }
+}
+
+// --- Skins ---
+export async function getOwnedSkins() {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.OWNED_SKINS);
+    const owned = raw ? JSON.parse(raw) : [];
+    // Klassik doim bepul
+    if (!owned.includes('classic')) owned.push('classic');
+    return owned;
+  } catch {
+    return ['classic'];
+  }
+}
+
+export async function ownSkin(id) {
+  try {
+    const owned = await getOwnedSkins();
+    if (!owned.includes(id)) owned.push(id);
+    await AsyncStorage.setItem(KEYS.OWNED_SKINS, JSON.stringify(owned));
+    return owned;
+  } catch {
+    return [];
+  }
+}
+
+export async function getActiveSkin() {
+  try {
+    const v = await AsyncStorage.getItem(KEYS.ACTIVE_SKIN);
+    return v || 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+
+export async function setActiveSkin(id) {
+  try {
+    await AsyncStorage.setItem(KEYS.ACTIVE_SKIN, id);
+  } catch {}
+}
+
+// Coins spend (yetarli bo'lsagina)
+export async function spendCoins(amount) {
+  try {
+    const cur = await getCoins();
+    if (cur < amount) return { ok: false, coins: cur };
+    const next = cur - amount;
+    await AsyncStorage.setItem(KEYS.COINS, String(next));
+    return { ok: true, coins: next };
+  } catch {
+    return { ok: false, coins: 0 };
   }
 }
 

@@ -95,6 +95,11 @@ export default function MenuScreen({ onNavigate, best = 0 }) {
           onPress={() => onNavigate('achievements')}
         />
         <MenuButton
+          label="Leaderboard"
+          icon="🏅"
+          onPress={() => onNavigate('leaderboard')}
+        />
+        <MenuButton
           label="Do'kon"
           icon="🛒"
           onPress={() => onNavigate('shop')}
