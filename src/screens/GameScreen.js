@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
+  Animated,
   Dimensions,
   SafeAreaView,
   StyleSheet,
@@ -27,6 +28,9 @@ import PauseMenu from '../components/PauseMenu';
 import GameOverModal from '../components/GameOverModal';
 import ScorePopup from '../components/ScorePopup';
 import EffectsBar from '../components/EffectsBar';
+import ParticleBurst from '../components/ParticleBurst';
+import BoardGrid from '../components/BoardGrid';
+import FoodItem from '../components/FoodItem';
 
 // --- Konstantalar ---
 const COLS = 17;
@@ -62,6 +66,24 @@ const BONUS_FOOD_CHANCE = 0.25;   // 25%
 const POWERUP_CHANCE = 0.18;      // 18%
 
 // --- Yordamchi funksiyalar ---
+// Ikki hex rangni t (0..1) bo'yicha aralashtiradi
+function blend(a, b, t) {
+  const pa = hexToRgb(a);
+  const pb = hexToRgb(b);
+  const r = Math.round(pa.r + (pb.r - pa.r) * t);
+  const g = Math.round(pa.g + (pb.g - pa.g) * t);
+  const bl = Math.round(pa.b + (pb.b - pa.b) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  return {
+    r: parseInt(h.substring(0, 2), 16),
+    g: parseInt(h.substring(2, 4), 16),
+    b: parseInt(h.substring(4, 6), 16),
+  };
+}
+
 function randCell(exclude = []) {
   const banned = new Set(exclude.map((c) => `${c.x},${c.y}`));
   for (let attempts = 0; attempts < 500; attempts++) {
@@ -111,6 +133,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const [paused, setPaused] = useState(false);
   const [countdown, setCountdown] = useState(true);
   const [popups, setPopups] = useState([]);
+  const [bursts, setBursts] = useState([]);
   const [difficulty, setDifficulty] = useState('normal');
   const [timeLeft, setTimeLeft] = useState(cfg.timeLimitSec);
   const [now, setNow] = useState(Date.now());
@@ -120,6 +143,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const startTimeRef = useRef(Date.now());
   const isRecordRef = useRef(false);
   const applesRef = useRef(0);
+  const shakeAnim = useRef(new Animated.Value(0)).current;
 
   const speedCfg = DIFFICULTY_SPEED[difficulty];
   let speed = Math.max(speedCfg.min, speedCfg.start - score * 3);
@@ -267,17 +291,28 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         setScore((s) => s + gained);
         growBy = info.growBy;
 
-        // popup
+        // popup + particle burst
         const px = BOARD_PADDING + eatenFood.x * CELL + CELL / 2;
         const py = BOARD_PADDING + eatenFood.y * CELL + CELL / 2;
+        const popupId = Date.now() + Math.random();
         setPopups((p) => [
           ...p,
           {
-            id: Date.now() + Math.random(),
+            id: popupId,
             x: px,
             y: py,
             value: `+${gained}`,
             color: info.color,
+          },
+        ]);
+        setBursts((b) => [
+          ...b,
+          {
+            id: 'b-' + popupId,
+            x: px,
+            y: py,
+            color: info.color,
+            count: eatenFood.type === 'apple' ? 6 : 10,
           },
         ]);
 
@@ -402,6 +437,15 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const endGame = () => {
     haptics.death();
     if (isRecordRef.current) haptics.record();
+    // Screen shake animatsiyasi
+    Animated.sequence([
+      Animated.timing(shakeAnim, { toValue: 12, duration: 40, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -12, duration: 40, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 10, duration: 40, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -10, duration: 40, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 6, duration: 40, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 60, useNativeDriver: true }),
+    ]).start();
     setGameOver(true);
     const durationMs = Date.now() - startTimeRef.current;
     updateStats({
@@ -410,6 +454,10 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       totalDeaths: 1,
       totalPlayTimeMs: durationMs,
     });
+  };
+
+  const removeBurst = (id) => {
+    setBursts((b) => b.filter((bb) => bb.id !== id));
   };
 
   const changeDir = useCallback((newDir) => {
@@ -509,7 +557,15 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       <EffectsBar effects={effects} now={now} />
 
       <GestureDetector gesture={pan}>
-        <View style={[styles.board, { marginTop: spacing.sm }]}>
+        <Animated.View
+          style={[
+            styles.board,
+            { marginTop: spacing.sm, transform: [{ translateX: shakeAnim }] },
+          ]}
+        >
+          {/* Grid fon */}
+          <BoardGrid cols={COLS} rows={ROWS} cell={CELL} padding={BOARD_PADDING} />
+
           {obstacles.map((o, i) => (
             <View
               key={`ob-${i}`}
@@ -523,25 +579,16 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             />
           ))}
 
-          {/* Barcha ovqatlar */}
-          {foods.map((f) => {
-            const info = FOOD_TYPES[f.type];
-            return (
-              <View
-                key={f.id}
-                style={[
-                  styles.foodBase,
-                  {
-                    left: BOARD_PADDING + f.x * CELL,
-                    top: BOARD_PADDING + f.y * CELL,
-                    backgroundColor: info.color,
-                    shadowColor: info.color,
-                    shadowRadius: info.glow,
-                  },
-                ]}
-              />
-            );
-          })}
+          {/* Barcha ovqatlar (pulsatsiya bilan) */}
+          {foods.map((f) => (
+            <FoodItem
+              key={f.id}
+              food={f}
+              cell={CELL}
+              padding={BOARD_PADDING}
+              now={now}
+            />
+          ))}
 
           {/* Power-up'lar */}
           {powerups.map((p) => {
@@ -563,20 +610,26 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             );
           })}
 
-          {/* Ilon (ghost aktiv bo'lsa yarim shaffof) */}
+          {/* Ilon — gradient (bosh yorqin, dumga qarab qorayadi) */}
           {snake.map((seg, i) => {
             const ghost = isActive(effects, 'ghost', now);
+            // Gradient: 0 (bosh) → 1 (dum). Ranglararо interpolatsiya.
+            const t = Math.min(1, i / Math.max(8, snake.length - 1));
+            const shade = 1 - t * 0.55; // 1.0 → 0.45
+            const bg = i === 0 ? colors.primaryLight : blend(colors.primary, colors.bgDeep, t * 0.6);
+            const opacity = (ghost ? 0.45 : 1) * shade;
             return (
               <View
                 key={i}
                 style={[
                   styles.segment,
-                  i === 0 && styles.head,
                   {
                     left: BOARD_PADDING + seg.x * CELL,
                     top: BOARD_PADDING + seg.y * CELL,
-                    opacity: (ghost ? 0.45 : 1) - i * 0.008,
+                    backgroundColor: bg,
+                    opacity,
                   },
+                  i === 0 && styles.head,
                   effects.shield && i === 0 && styles.headShield,
                 ]}
               />
@@ -593,7 +646,18 @@ export default function GameScreen({ mode = 'classic', onExit }) {
               onDone={() => removePopup(p.id)}
             />
           ))}
-        </View>
+
+          {bursts.map((b) => (
+            <ParticleBurst
+              key={b.id}
+              x={b.x}
+              y={b.y}
+              color={b.color}
+              count={b.count}
+              onDone={() => removeBurst(b.id)}
+            />
+          ))}
+        </Animated.View>
       </GestureDetector>
 
       <Text style={styles.hint}>
