@@ -14,8 +14,19 @@ import {
 } from 'react-native-gesture-handler';
 import { colors, radius, spacing } from '../theme';
 import * as haptics from '../haptics';
-import { getBest, saveBest, updateStats, getSettings } from '../storage';
+import {
+  getBest,
+  saveBest,
+  updateStats,
+  getSettings,
+  getUnlockedAchievements,
+  unlockAchievements,
+  addCoins,
+  addToLeaderboard,
+} from '../storage';
 import { MODE_CONFIG, generateObstacles } from '../game/modes';
+import { evaluate as evalAch } from '../game/achievements';
+import ComboBadge from '../components/ComboBadge';
 import { FOOD_TYPES, pickBonusFoodType } from '../game/foods';
 import {
   POWERUP_TYPES,
@@ -64,6 +75,9 @@ const DIFFICULTY_SPEED = {
 const BONUS_FOOD_CHANCE = 0.25;   // 25%
 // Power-up spawn shansi (har olma yeyilganda)
 const POWERUP_CHANCE = 0.18;      // 18%
+// Kombo: navbatdagi olma bu vaqt ichida yeyilsa multiplier oshadi
+const COMBO_WINDOW_MS = 2500;
+const MAX_COMBO = 8;
 
 // --- Yordamchi funksiyalar ---
 // Ikki hex rangni t (0..1) bo'yicha aralashtiradi
@@ -145,6 +159,12 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const applesRef = useRef(0);
   const shakeAnim = useRef(new Animated.Value(0)).current;
 
+  // Kombo tizimi
+  const [combo, setCombo] = useState(1);
+  const lastEatRef = useRef(0);
+  const comboMaxRef = useRef(1);
+  const powerupsUsedRef = useRef(0);
+
   const speedCfg = DIFFICULTY_SPEED[difficulty];
   let speed = Math.max(speedCfg.min, speedCfg.start - score * 3);
   if (isActive(effects, 'speed', now)) speed *= POWERUP_TYPES.speed.speedMult;
@@ -161,6 +181,15 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     const id = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(id);
   }, [paused, gameOver, countdown]);
+
+  // Kombo timer — oxirgi olma yeyilganidan beri COMBO_WINDOW_MS o'tsa reset
+  useEffect(() => {
+    if (combo <= 1) return;
+    if (paused || gameOver || countdown) return;
+    if (now - lastEatRef.current > COMBO_WINDOW_MS) {
+      setCombo(1);
+    }
+  }, [now, combo, paused, gameOver, countdown]);
 
   // Sozlamalarni o'qish
   useEffect(() => {
@@ -287,7 +316,19 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         const info = FOOD_TYPES[eatenFood.type];
         haptics.eat();
         applesRef.current += 1;
-        const gained = info.score * cfg.scoreMultiplier;
+
+        // --- Kombo hisoblash ---
+        const nowMs = Date.now();
+        const withinWindow = nowMs - lastEatRef.current <= COMBO_WINDOW_MS;
+        lastEatRef.current = nowMs;
+        let nextCombo = 1;
+        setCombo((prev) => {
+          nextCombo = withinWindow ? Math.min(MAX_COMBO, prev + 1) : 1;
+          if (nextCombo > comboMaxRef.current) comboMaxRef.current = nextCombo;
+          return nextCombo;
+        });
+
+        const gained = info.score * cfg.scoreMultiplier * nextCombo;
         setScore((s) => s + gained);
         growBy = info.growBy;
 
@@ -385,6 +426,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
 
   const applyPowerup = (type) => {
     haptics.eat();
+    powerupsUsedRef.current += 1;
     const info = POWERUP_TYPES[type];
     const px = BOARD_PADDING + (powerups[0]?.x ?? 0) * CELL + CELL / 2;
     const py = BOARD_PADDING + (powerups[0]?.y ?? 0) * CELL + CELL / 2;
@@ -434,7 +476,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     });
   };
 
-  const endGame = () => {
+  const endGame = async () => {
     haptics.death();
     if (isRecordRef.current) haptics.record();
     // Screen shake animatsiyasi
@@ -447,13 +489,40 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       Animated.timing(shakeAnim, { toValue: 0, duration: 60, useNativeDriver: true }),
     ]).start();
     setGameOver(true);
+
     const durationMs = Date.now() - startTimeRef.current;
-    updateStats({
+    const newStats = await updateStats({
       gamesPlayed: 1,
       totalApples: applesRef.current,
       totalDeaths: 1,
       totalPlayTimeMs: durationMs,
     });
+
+    // Leaderboard (score > 0 bo'lsagina)
+    if (score > 0) {
+      await addToLeaderboard(mode, { score, apples: applesRef.current });
+    }
+
+    // Baseline coins: 1 coin har 10 ochkoga
+    const baseCoins = Math.floor(score / 10);
+    if (baseCoins > 0) await addCoins(baseCoins);
+
+    // Achievements
+    const unlockedIds = await getUnlockedAchievements();
+    const gameCtx = {
+      score,
+      apples: applesRef.current,
+      mode,
+      comboMax: comboMaxRef.current,
+      powerupsUsed: powerupsUsedRef.current,
+      timeAliveMs: durationMs,
+    };
+    const newly = evalAch(newStats || {}, gameCtx, unlockedIds);
+    if (newly.length > 0) {
+      await unlockAchievements(newly.map((a) => a.id));
+      const bonusCoins = newly.reduce((s, a) => s + a.coins, 0);
+      if (bonusCoins > 0) await addCoins(bonusCoins);
+    }
   };
 
   const removeBurst = (id) => {
@@ -498,8 +567,12 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     setCountdown(true);
     setPopups([]);
     setTimeLeft(cfg.timeLimitSec);
+    setCombo(1);
     isRecordRef.current = false;
     applesRef.current = 0;
+    comboMaxRef.current = 1;
+    powerupsUsedRef.current = 0;
+    lastEatRef.current = 0;
     startTimeRef.current = Date.now();
     dirRef.current = DIRS.RIGHT;
     nextDirRef.current = DIRS.RIGHT;
@@ -555,6 +628,8 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       </View>
 
       <EffectsBar effects={effects} now={now} />
+
+      <ComboBadge multiplier={combo} />
 
       <GestureDetector gesture={pan}>
         <Animated.View

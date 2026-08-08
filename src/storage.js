@@ -4,12 +4,15 @@ const KEYS = {
   BEST: '@snake:best',
   SETTINGS: '@snake:settings',
   STATS: '@snake:stats',
+  ACHIEVEMENTS: '@snake:achievements',
+  COINS: '@snake:coins',
+  LEADERBOARD: '@snake:leaderboard',
 };
 
 const DEFAULT_SETTINGS = {
-  sound: true,      // (kelajakda) ovoz
-  haptics: true,    // vibratsiya
-  difficulty: 'normal', // 'easy' | 'normal' | 'hard'
+  sound: true,
+  haptics: true,
+  difficulty: 'normal',
 };
 
 const DEFAULT_STATS = {
@@ -17,6 +20,7 @@ const DEFAULT_STATS = {
   totalApples: 0,
   totalDeaths: 0,
   totalPlayTimeMs: 0,
+  bestScore: 0,           // score_10, score_25 kabi tekshiruvlar uchun
 };
 
 // --- Best score ---
@@ -32,6 +36,12 @@ export async function getBest() {
 export async function saveBest(score) {
   try {
     await AsyncStorage.setItem(KEYS.BEST, String(score));
+    // stats.bestScore ni ham yangilaymiz (achievements tekshiruvi uchun)
+    const stats = await getStats();
+    if (score > (stats.bestScore || 0)) {
+      stats.bestScore = score;
+      await AsyncStorage.setItem(KEYS.STATS, JSON.stringify(stats));
+    }
   } catch {}
 }
 
@@ -75,8 +85,74 @@ export async function updateStats(patch) {
   }
 }
 
+// --- Achievements ---
+export async function getUnlockedAchievements() {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.ACHIEVEMENTS);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function unlockAchievements(ids) {
+  try {
+    const current = await getUnlockedAchievements();
+    const merged = Array.from(new Set([...current, ...ids]));
+    await AsyncStorage.setItem(KEYS.ACHIEVEMENTS, JSON.stringify(merged));
+    return merged;
+  } catch {
+    return [];
+  }
+}
+
+// --- Coins ---
+export async function getCoins() {
+  try {
+    const v = await AsyncStorage.getItem(KEYS.COINS);
+    return v ? parseInt(v, 10) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function addCoins(n) {
+  try {
+    const cur = await getCoins();
+    const next = cur + n;
+    await AsyncStorage.setItem(KEYS.COINS, String(next));
+    return next;
+  } catch {
+    return 0;
+  }
+}
+
+// --- Leaderboard (top 10 per mode) ---
+export async function getLeaderboard() {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.LEADERBOARD);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function addToLeaderboard(mode, entry) {
+  try {
+    const all = await getLeaderboard();
+    const list = all[mode] || [];
+    list.push({ ...entry, date: Date.now() });
+    list.sort((a, b) => b.score - a.score);
+    all[mode] = list.slice(0, 10);
+    await AsyncStorage.setItem(KEYS.LEADERBOARD, JSON.stringify(all));
+    return all[mode];
+  } catch {
+    return [];
+  }
+}
+
 export async function resetAll() {
   try {
-    await AsyncStorage.multiRemove([KEYS.BEST, KEYS.SETTINGS, KEYS.STATS]);
+    await AsyncStorage.multiRemove(Object.values(KEYS));
   } catch {}
 }

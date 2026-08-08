@@ -9,6 +9,7 @@ import GameScreen from './src/screens/GameScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import StatsScreen from './src/screens/StatsScreen';
 import AboutScreen from './src/screens/AboutScreen';
+import AchievementsScreen from './src/screens/AchievementsScreen';
 import TutorialOverlay from './src/components/TutorialOverlay';
 import { getBest, getSettings } from './src/storage';
 import { setHapticsEnabled } from './src/haptics';
@@ -65,8 +66,9 @@ export default function App() {
         return <StatsScreen onBack={() => setScreen('menu')} />;
       case 'about':
         return <AboutScreen onBack={() => setScreen('menu')} />;
-      // achievements/shop: keyingi commit'da to'ldiriladi
       case 'achievements':
+        return <AchievementsScreen onBack={() => setScreen('menu')} />;
+      // shop: keyingi commit'da to'ldiriladi
       case 'shop':
         return <MenuScreen best={best} onNavigate={setScreen} />;
       default:
