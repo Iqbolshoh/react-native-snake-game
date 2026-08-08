@@ -16,6 +16,7 @@ import {
   resetAll,
 } from '../storage';
 import { setHapticsEnabled, tap } from '../haptics';
+import { setSoundEnabled } from '../sound';
 
 const DIFFICULTIES = [
   { id: 'easy', label: 'Oson', color: '#22c55e' },
@@ -51,6 +52,7 @@ export default function SettingsScreen({ onBack }) {
     setSettings(next);
     saveSettings(next);
     if ('haptics' in patch) setHapticsEnabled(patch.haptics);
+    if ('sound' in patch) setSoundEnabled(patch.sound);
   };
 
   const handleReset = () => {

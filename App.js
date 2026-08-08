@@ -13,6 +13,7 @@ import AchievementsScreen from './src/screens/AchievementsScreen';
 import TutorialOverlay from './src/components/TutorialOverlay';
 import { getBest, getSettings } from './src/storage';
 import { setHapticsEnabled } from './src/haptics';
+import { setSoundEnabled } from './src/sound';
 
 const TUTORIAL_KEY = '@snake:tutorialSeen';
 
@@ -26,6 +27,7 @@ export default function App() {
     (async () => {
       const s = await getSettings();
       setHapticsEnabled(s.haptics);
+      setSoundEnabled(s.sound);
       setBest(await getBest());
       const seen = await AsyncStorage.getItem(TUTORIAL_KEY);
       if (!seen) setShowTutorial(true);

@@ -14,6 +14,7 @@ import {
 } from 'react-native-gesture-handler';
 import { colors, radius, spacing } from '../theme';
 import * as haptics from '../haptics';
+import * as sound from '../sound';
 import {
   getBest,
   saveBest,
@@ -197,6 +198,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       const s = await getSettings();
       setDifficulty(s.difficulty);
       haptics.setHapticsEnabled(s.haptics);
+      sound.setSoundEnabled(s.sound);
       setBest(await getBest());
     })();
   }, []);
@@ -315,6 +317,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       if (eatenFood) {
         const info = FOOD_TYPES[eatenFood.type];
         haptics.eat();
+        sound.eat();
         applesRef.current += 1;
 
         // --- Kombo hisoblash ---
@@ -426,6 +429,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
 
   const applyPowerup = (type) => {
     haptics.eat();
+    sound.powerup();
     powerupsUsedRef.current += 1;
     const info = POWERUP_TYPES[type];
     const px = BOARD_PADDING + (powerups[0]?.x ?? 0) * CELL + CELL / 2;
@@ -478,7 +482,11 @@ export default function GameScreen({ mode = 'classic', onExit }) {
 
   const endGame = async () => {
     haptics.death();
-    if (isRecordRef.current) haptics.record();
+    sound.death();
+    if (isRecordRef.current) {
+      haptics.record();
+      sound.record();
+    }
     // Screen shake animatsiyasi
     Animated.sequence([
       Animated.timing(shakeAnim, { toValue: 12, duration: 40, useNativeDriver: true }),
