@@ -11,14 +11,22 @@ import {
   GestureDetector,
   Gesture,
 } from 'react-native-gesture-handler';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, radius, spacing } from '../theme';
 import * as haptics from '../haptics';
 import { getBest, saveBest, updateStats, getSettings } from '../storage';
 import { MODE_CONFIG, generateObstacles } from '../game/modes';
+import { FOOD_TYPES, pickBonusFoodType } from '../game/foods';
+import {
+  POWERUP_TYPES,
+  createEmptyEffects,
+  isActive,
+  pickRandomPowerup,
+} from '../game/powerups';
 import Countdown from '../components/Countdown';
 import PauseMenu from '../components/PauseMenu';
 import GameOverModal from '../components/GameOverModal';
 import ScorePopup from '../components/ScorePopup';
+import EffectsBar from '../components/EffectsBar';
 
 // --- Konstantalar ---
 const COLS = 17;
@@ -48,20 +56,33 @@ const DIFFICULTY_SPEED = {
   hard: { start: 140, min: 55 },
 };
 
+// Bonus food spawn shansi (har olma yeyilganda tekshiriladi)
+const BONUS_FOOD_CHANCE = 0.25;   // 25%
+// Power-up spawn shansi (har olma yeyilganda)
+const POWERUP_CHANCE = 0.18;      // 18%
+
 // --- Yordamchi funksiyalar ---
 function randCell(exclude = []) {
   const banned = new Set(exclude.map((c) => `${c.x},${c.y}`));
-  let attempts = 0;
-  while (attempts < 500) {
+  for (let attempts = 0; attempts < 500; attempts++) {
     const c = {
       x: Math.floor(Math.random() * COLS),
       y: Math.floor(Math.random() * ROWS),
     };
     if (!banned.has(`${c.x},${c.y}`)) return c;
-    attempts++;
   }
-  // Fallback — juda kam ehtimol
   return { x: 0, y: 0 };
+}
+
+// Magnet effekti: eng yaqin ovqatga bir katak "tortish"
+function stepToward(pos, targetHead) {
+  const dx = Math.sign(targetHead.x - pos.x);
+  const dy = Math.sign(targetHead.y - pos.y);
+  // Tasodifiy tanlash: gorizontalmi yoki vertikalmi (ikkalasidan biri)
+  if (Math.abs(targetHead.x - pos.x) > Math.abs(targetHead.y - pos.y)) {
+    return { x: pos.x + dx, y: pos.y };
+  }
+  return { x: pos.x, y: pos.y + dy };
 }
 
 export default function GameScreen({ mode = 'classic', onExit }) {
@@ -71,9 +92,19 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const [obstacles, setObstacles] = useState(() =>
     generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE),
   );
-  const [food, setFood] = useState(() =>
-    randCell([...INITIAL_SNAKE, ...generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE)]),
-  );
+  // Ovqatlar ro'yxati (asosiy + bonus)
+  const [foods, setFoods] = useState(() => [
+    {
+      id: 'main',
+      type: 'apple',
+      ...randCell([...INITIAL_SNAKE, ...generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE)]),
+      expiresAt: 0,
+    },
+  ]);
+  // Maydondagi power-up'lar
+  const [powerups, setPowerups] = useState([]);
+  // Aktiv effektlar
+  const [effects, setEffects] = useState(createEmptyEffects());
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
   const [gameOver, setGameOver] = useState(false);
@@ -82,6 +113,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const [popups, setPopups] = useState([]);
   const [difficulty, setDifficulty] = useState('normal');
   const [timeLeft, setTimeLeft] = useState(cfg.timeLimitSec);
+  const [now, setNow] = useState(Date.now());
 
   const dirRef = useRef(DIRS.RIGHT);
   const nextDirRef = useRef(DIRS.RIGHT);
@@ -90,14 +122,23 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const applesRef = useRef(0);
 
   const speedCfg = DIFFICULTY_SPEED[difficulty];
-  const speed = Math.max(speedCfg.min, speedCfg.start - score * 3);
+  let speed = Math.max(speedCfg.min, speedCfg.start - score * 3);
+  if (isActive(effects, 'speed', now)) speed *= POWERUP_TYPES.speed.speedMult;
+  if (isActive(effects, 'slow', now)) speed *= POWERUP_TYPES.slow.speedMult;
 
   const obstacleSet = useMemo(
     () => new Set(obstacles.map((o) => `${o.x},${o.y}`)),
     [obstacles],
   );
 
-  // Boshlang'ich yuklash
+  // Now taymer (effektlar UI'sini yangilash uchun)
+  useEffect(() => {
+    if (paused || gameOver || countdown) return;
+    const id = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(id);
+  }, [paused, gameOver, countdown]);
+
+  // Sozlamalarni o'qish
   useEffect(() => {
     (async () => {
       const s = await getSettings();
@@ -107,7 +148,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     })();
   }, []);
 
-  // Rekord tekshirish
+  // Rekord
   useEffect(() => {
     if (score > best) {
       if (!isRecordRef.current && score > 0) isRecordRef.current = true;
@@ -121,7 +162,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     if (gameOver || paused || countdown) return;
     const id = setInterval(tick, speed);
     return () => clearInterval(id);
-  }, [gameOver, paused, countdown, food, speed, mode, obstacles]);
+  }, [gameOver, paused, countdown, foods, powerups, speed, mode, obstacles, effects]);
 
   // Time Attack taymer
   useEffect(() => {
@@ -135,6 +176,52 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     return () => clearTimeout(id);
   }, [timeLeft, paused, countdown, gameOver, cfg.timeLimitSec]);
 
+  // Bonus foodlarni TTL bo'yicha tozalash + magnet harakati
+  useEffect(() => {
+    if (paused || gameOver || countdown) return;
+    const nowMs = Date.now();
+    setFoods((prev) =>
+      prev.filter((f) => f.expiresAt === 0 || f.expiresAt > nowMs),
+    );
+    setPowerups((prev) => prev.filter((p) => p.expiresAt > nowMs));
+
+    // Magnit ta'siri: bonus ovqatlar boshga 1 katak yaqinlashadi
+    if (isActive(effects, 'magnet', now) && snake[0]) {
+      setFoods((prev) => {
+        return prev.map((f) => {
+          if (f.type === 'apple') return f; // asosiy harakatlanmaydi
+          const next = stepToward(f, snake[0]);
+          if (
+            next.x < 0 || next.x >= COLS || next.y < 0 || next.y >= ROWS ||
+            obstacleSet.has(`${next.x},${next.y}`)
+          ) return f;
+          return { ...f, ...next };
+        });
+      });
+    }
+  }, [now]);
+
+  const spawnBonusFood = (banned) => {
+    const type = pickBonusFoodType();
+    const cell = randCell(banned);
+    return {
+      id: 'bonus-' + Date.now(),
+      type,
+      ...cell,
+      expiresAt: Date.now() + FOOD_TYPES[type].ttl,
+    };
+  };
+
+  const spawnPowerup = (banned) => {
+    const type = pickRandomPowerup();
+    return {
+      id: 'pu-' + Date.now(),
+      type,
+      ...randCell(banned),
+      expiresAt: Date.now() + 8000, // maydonda 8s turadi
+    };
+  };
+
   const tick = useCallback(() => {
     setSnake((prev) => {
       dirRef.current = nextDirRef.current;
@@ -142,48 +229,175 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       let nx = head.x + dirRef.current.x;
       let ny = head.y + dirRef.current.y;
 
-      // Chetlar bilan ishlash
       if (cfg.wrapEdges) {
         if (nx < 0) nx = COLS - 1;
         if (nx >= COLS) nx = 0;
         if (ny < 0) ny = ROWS - 1;
         if (ny >= ROWS) ny = 0;
       } else if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
-        endGame();
-        return prev;
+        return handleCollision(prev);
       }
 
       const newHead = { x: nx, y: ny };
 
-      // To'siqqa urilish (zen'da ham o'ldiradi)
       if (obstacleSet.has(`${nx},${ny}`)) {
-        endGame();
-        return prev;
+        return handleCollision(prev);
       }
 
-      // O'ziga urilish
-      if (cfg.dieOnSelf && prev.some((s) => s.x === nx && s.y === ny)) {
-        endGame();
-        return prev;
-      }
+      // O'ziga urilish (ghost aktiv bo'lsa e'tibor bermaydi)
+      const selfHit =
+        cfg.dieOnSelf &&
+        !isActive(effects, 'ghost', now) &&
+        prev.some((s) => s.x === nx && s.y === ny);
+      if (selfHit) return handleCollision(prev);
 
-      const ate = newHead.x === food.x && newHead.y === food.y;
+      // Ovqat tekshirish
+      const eatenFood = foods.find((f) => f.x === nx && f.y === ny);
+      // Power-up tekshirish
+      const eatenPU = powerups.find((p) => p.x === nx && p.y === ny);
+
+      let growBy = 0;
       const newSnake = [newHead, ...prev];
-      if (!ate) newSnake.pop();
-      else {
+
+      if (eatenFood) {
+        const info = FOOD_TYPES[eatenFood.type];
         haptics.eat();
         applesRef.current += 1;
-        setScore((s) => s + 1 * cfg.scoreMultiplier);
-        setFood(randCell([...newSnake, ...obstacles]));
-        const px = BOARD_PADDING + food.x * CELL + CELL / 2;
-        const py = BOARD_PADDING + food.y * CELL + CELL / 2;
-        const id = Date.now() + Math.random();
-        const value = cfg.scoreMultiplier > 1 ? `+${cfg.scoreMultiplier}` : '+1';
-        setPopups((p) => [...p, { id, x: px, y: py, value }]);
+        const gained = info.score * cfg.scoreMultiplier;
+        setScore((s) => s + gained);
+        growBy = info.growBy;
+
+        // popup
+        const px = BOARD_PADDING + eatenFood.x * CELL + CELL / 2;
+        const py = BOARD_PADDING + eatenFood.y * CELL + CELL / 2;
+        setPopups((p) => [
+          ...p,
+          {
+            id: Date.now() + Math.random(),
+            x: px,
+            y: py,
+            value: `+${gained}`,
+            color: info.color,
+          },
+        ]);
+
+        // Ovqatlarni yangilash
+        setFoods((prev) => {
+          let updated = prev.filter((f) => f.id !== eatenFood.id);
+          // Asosiy olma yeyilsa — yangisi tug'iladi
+          if (eatenFood.id === 'main') {
+            const banned = [...newSnake, ...obstacles, ...powerups, ...updated];
+            updated.push({
+              id: 'main',
+              type: 'apple',
+              ...randCell(banned),
+              expiresAt: 0,
+            });
+          }
+          // Bonus food spawn (kam ehtimol)
+          if (
+            Math.random() < BONUS_FOOD_CHANCE &&
+            !updated.some((f) => f.type !== 'apple')
+          ) {
+            const banned = [...newSnake, ...obstacles, ...powerups, ...updated];
+            updated.push(spawnBonusFood(banned));
+          }
+          return updated;
+        });
+
+        // Power-up spawn
+        if (Math.random() < POWERUP_CHANCE && powerups.length === 0) {
+          setPowerups((prev) => {
+            const banned = [...newSnake, ...obstacles, ...foods, ...prev];
+            return [...prev, spawnPowerup(banned)];
+          });
+        }
+      }
+
+      if (eatenPU) {
+        applyPowerup(eatenPU.type);
+        setPowerups((prev) => prev.filter((p) => p.id !== eatenPU.id));
+      }
+
+      // Growth: normalda faqat asosiy olma yesa. Growth bilan tail'ni hisoblash:
+      // newSnake allaqachon 1 dona uzun bo'ldi (headni qo'shdik).
+      // Agar hech narsa yemasa yoki growBy=0, tail'ni tashlaymiz.
+      // Agar growBy>0 bo'lsa, tailni saqlaymiz (bir marta o'sish),
+      // qolgan (growBy-1) ta o'sish keyingi tick'larda amalga oshirilishi kerak.
+      // Hozircha soddalik uchun: butun growBy'ni hozir olamiz — bir necha
+      // segment darrov qo'shiladi (bosh joyida turadi, o'sish tail'da).
+      if (growBy === 0) {
+        newSnake.pop();
+      } else {
+        // Extra o'sish uchun tail'ni bir nechta marta takrorlaymiz
+        const tail = newSnake[newSnake.length - 1];
+        for (let i = 1; i < growBy; i++) newSnake.push({ ...tail });
       }
       return newSnake;
     });
-  }, [mode, food, obstacles, obstacleSet, cfg]);
+  }, [mode, foods, powerups, obstacles, obstacleSet, cfg, effects, now]);
+
+  // Qalqon aktiv bo'lsa — birinchi urilishni yutadi
+  const handleCollision = (prev) => {
+    if (effects.shield) {
+      setEffects((e) => ({ ...e, shield: false }));
+      haptics.tap();
+      return prev; // ilon joyidan qimirlamaydi
+    }
+    endGame();
+    return prev;
+  };
+
+  const applyPowerup = (type) => {
+    haptics.eat();
+    const info = POWERUP_TYPES[type];
+    const px = BOARD_PADDING + (powerups[0]?.x ?? 0) * CELL + CELL / 2;
+    const py = BOARD_PADDING + (powerups[0]?.y ?? 0) * CELL + CELL / 2;
+    setPopups((p) => [
+      ...p,
+      {
+        id: Date.now() + Math.random(),
+        x: px,
+        y: py,
+        value: info.label,
+        color: info.color,
+      },
+    ]);
+
+    setEffects((prev) => {
+      const next = { ...prev };
+      const nowMs = Date.now();
+      switch (type) {
+        case 'speed':
+          next.speedUntil = nowMs + info.duration;
+          next.slowUntil = 0;
+          break;
+        case 'slow':
+          next.slowUntil = nowMs + info.duration;
+          next.speedUntil = 0;
+          break;
+        case 'shield':
+          next.shield = true;
+          break;
+        case 'ghost':
+          next.ghostUntil = nowMs + info.duration;
+          break;
+        case 'magnet':
+          next.magnetUntil = nowMs + info.duration;
+          break;
+        case 'shrink':
+          // Ilonni yarim uzunligiga tushirish (kamida 3 segment qoladi)
+          setSnake((s) => {
+            const half = Math.max(3, Math.floor(s.length / 2));
+            return s.slice(0, half);
+          });
+          break;
+        default:
+          break;
+      }
+      return next;
+    });
+  };
 
   const endGame = () => {
     haptics.death();
@@ -220,7 +434,16 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     const newObstacles = generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE);
     setSnake(INITIAL_SNAKE);
     setObstacles(newObstacles);
-    setFood(randCell([...INITIAL_SNAKE, ...newObstacles]));
+    setFoods([
+      {
+        id: 'main',
+        type: 'apple',
+        ...randCell([...INITIAL_SNAKE, ...newObstacles]),
+        expiresAt: 0,
+      },
+    ]);
+    setPowerups([]);
+    setEffects(createEmptyEffects());
     setScore(0);
     setGameOver(false);
     setPaused(false);
@@ -283,9 +506,10 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         </View>
       </View>
 
+      <EffectsBar effects={effects} now={now} />
+
       <GestureDetector gesture={pan}>
-        <View style={styles.board}>
-          {/* To'siqlar */}
+        <View style={[styles.board, { marginTop: spacing.sm }]}>
           {obstacles.map((o, i) => (
             <View
               key={`ob-${i}`}
@@ -299,32 +523,65 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             />
           ))}
 
-          {/* Ovqat */}
-          <View
-            style={[
-              styles.food,
-              {
-                left: BOARD_PADDING + food.x * CELL,
-                top: BOARD_PADDING + food.y * CELL,
-              },
-            ]}
-          />
+          {/* Barcha ovqatlar */}
+          {foods.map((f) => {
+            const info = FOOD_TYPES[f.type];
+            return (
+              <View
+                key={f.id}
+                style={[
+                  styles.foodBase,
+                  {
+                    left: BOARD_PADDING + f.x * CELL,
+                    top: BOARD_PADDING + f.y * CELL,
+                    backgroundColor: info.color,
+                    shadowColor: info.color,
+                    shadowRadius: info.glow,
+                  },
+                ]}
+              />
+            );
+          })}
 
-          {/* Ilon */}
-          {snake.map((seg, i) => (
-            <View
-              key={i}
-              style={[
-                styles.segment,
-                i === 0 && styles.head,
-                {
-                  left: BOARD_PADDING + seg.x * CELL,
-                  top: BOARD_PADDING + seg.y * CELL,
-                  opacity: 1 - i * 0.008,
-                },
-              ]}
-            />
-          ))}
+          {/* Power-up'lar */}
+          {powerups.map((p) => {
+            const info = POWERUP_TYPES[p.type];
+            return (
+              <View
+                key={p.id}
+                style={[
+                  styles.powerup,
+                  {
+                    left: BOARD_PADDING + p.x * CELL,
+                    top: BOARD_PADDING + p.y * CELL,
+                    borderColor: info.color,
+                  },
+                ]}
+              >
+                <Text style={styles.powerupText}>{info.emoji}</Text>
+              </View>
+            );
+          })}
+
+          {/* Ilon (ghost aktiv bo'lsa yarim shaffof) */}
+          {snake.map((seg, i) => {
+            const ghost = isActive(effects, 'ghost', now);
+            return (
+              <View
+                key={i}
+                style={[
+                  styles.segment,
+                  i === 0 && styles.head,
+                  {
+                    left: BOARD_PADDING + seg.x * CELL,
+                    top: BOARD_PADDING + seg.y * CELL,
+                    opacity: (ghost ? 0.45 : 1) - i * 0.008,
+                  },
+                  effects.shield && i === 0 && styles.headShield,
+                ]}
+              />
+            );
+          })}
 
           {popups.map((p) => (
             <ScorePopup
@@ -332,6 +589,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
               x={p.x}
               y={p.y}
               value={p.value}
+              color={p.color}
               onDone={() => removePopup(p.id)}
             />
           ))}
@@ -450,15 +708,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.8,
     shadowRadius: 4,
   },
-  food: {
+  headShield: {
+    borderWidth: 2,
+    borderColor: '#3b82f6',
+    shadowColor: '#3b82f6',
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+  },
+  foodBase: {
     position: 'absolute',
     width: CELL - 1,
     height: CELL - 1,
-    backgroundColor: colors.danger,
     borderRadius: CELL / 2,
-    shadowColor: colors.danger,
     shadowOpacity: 0.9,
-    shadowRadius: 6,
   },
   obstacle: {
     position: 'absolute',
@@ -468,6 +730,19 @@ const styles = StyleSheet.create({
     borderColor: '#64748b',
     borderWidth: 1,
     borderRadius: 2,
+  },
+  powerup: {
+    position: 'absolute',
+    width: CELL - 1,
+    height: CELL - 1,
+    borderWidth: 2,
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(15,23,42,0.9)',
+  },
+  powerupText: {
+    fontSize: CELL * 0.7,
   },
   hint: {
     color: colors.textMute,
