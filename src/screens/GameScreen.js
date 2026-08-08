@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import {
   Animated,
   Dimensions,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   GestureDetector,
   Gesture,
@@ -237,26 +237,38 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   }, [timeLeft, paused, countdown, gameOver, cfg.timeLimitSec]);
 
   // Bonus foodlarni TTL bo'yicha tozalash + magnet harakati
+  // MUHIM: agar hech nima o'zgarmasa AYNAN o'sha reference'ni qaytarish kerak,
+  // aks holda foods deps'da bo'lgan game loop effect'i har 100ms'da qayta ishga
+  // tushib, tick hech qachon fire bo'lolmaydi (ilon qimirlamaydi).
   useEffect(() => {
     if (paused || gameOver || countdown) return;
     const nowMs = Date.now();
-    setFoods((prev) =>
-      prev.filter((f) => f.expiresAt === 0 || f.expiresAt > nowMs),
-    );
-    setPowerups((prev) => prev.filter((p) => p.expiresAt > nowMs));
+
+    setFoods((prev) => {
+      const filtered = prev.filter((f) => f.expiresAt === 0 || f.expiresAt > nowMs);
+      return filtered.length === prev.length ? prev : filtered;
+    });
+    setPowerups((prev) => {
+      const filtered = prev.filter((p) => p.expiresAt > nowMs);
+      return filtered.length === prev.length ? prev : filtered;
+    });
 
     // Magnit ta'siri: bonus ovqatlar boshga 1 katak yaqinlashadi
     if (isActive(effects, 'magnet', now) && snake[0]) {
       setFoods((prev) => {
-        return prev.map((f) => {
-          if (f.type === 'apple') return f; // asosiy harakatlanmaydi
-          const next = stepToward(f, snake[0]);
+        let changed = false;
+        const next = prev.map((f) => {
+          if (f.type === 'apple') return f;
+          const np = stepToward(f, snake[0]);
           if (
-            next.x < 0 || next.x >= COLS || next.y < 0 || next.y >= ROWS ||
-            obstacleSet.has(`${next.x},${next.y}`)
+            np.x < 0 || np.x >= COLS || np.y < 0 || np.y >= ROWS ||
+            obstacleSet.has(`${np.x},${np.y}`) ||
+            (np.x === f.x && np.y === f.y)
           ) return f;
-          return { ...f, ...next };
+          changed = true;
+          return { ...f, ...np };
         });
+        return changed ? next : prev;
       });
     }
   }, [now]);

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import MenuScreen from './src/screens/MenuScreen';
@@ -82,12 +83,14 @@ export default function App() {
   };
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <StatusBar style="light" />
-      {renderScreen()}
-      {showTutorial && screen === 'menu' && (
-        <TutorialOverlay onDone={finishTutorial} />
-      )}
-    </GestureHandlerRootView>
+    <SafeAreaProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <StatusBar style="light" />
+        {renderScreen()}
+        {showTutorial && screen === 'menu' && (
+          <TutorialOverlay onDone={finishTutorial} />
+        )}
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
   );
 }

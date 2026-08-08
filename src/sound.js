@@ -1,4 +1,4 @@
-// Ovoz menejeri
+// Ovoz menejeri (expo-audio)
 // Fayllar hali assets/sounds/ ga qo'yilmagan bo'lsa ham crash bo'lmaydi —
 // require() ni try/catch bilan o'raymiz va bo'sh no-op qaytaramiz.
 //
@@ -11,25 +11,30 @@
 //
 // Bepul manba: https://pixabay.com/sound-effects/  yoki  https://freesound.org
 
-import { Audio } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 
 let enabled = true;
-const cache = {};
 
-// Sound module — har bir tovushni bir marta yuklab, cache'da saqlab qo'yamiz
 function safeRequire(name) {
+  // Har bir tovush uchun avval .mp3, keyin .wav ni sinab ko'ramiz
+  // (foydalanuvchi MP3 qo'shsa avtomatik ustunlik beriladi)
   try {
     switch (name) {
       case 'eat':
-        return require('../assets/sounds/eat.mp3');
+        try { return require('../assets/sounds/eat.mp3'); } catch {}
+        return require('../assets/sounds/eat.wav');
       case 'death':
-        return require('../assets/sounds/death.mp3');
+        try { return require('../assets/sounds/death.mp3'); } catch {}
+        return require('../assets/sounds/death.wav');
       case 'record':
-        return require('../assets/sounds/record.mp3');
+        try { return require('../assets/sounds/record.mp3'); } catch {}
+        return require('../assets/sounds/record.wav');
       case 'powerup':
-        return require('../assets/sounds/powerup.mp3');
+        try { return require('../assets/sounds/powerup.mp3'); } catch {}
+        return require('../assets/sounds/powerup.wav');
       case 'button':
-        return require('../assets/sounds/button.mp3');
+        try { return require('../assets/sounds/button.mp3'); } catch {}
+        return require('../assets/sounds/button.wav');
       default:
         return null;
     }
@@ -38,14 +43,14 @@ function safeRequire(name) {
   }
 }
 
-// Modulni bir marta sozlaymiz — pastki rejimda ham jaranglasin
+// Audio mode ni bir marta sozlaymiz — silent modda ham ishlashi uchun
 let audioModeConfigured = false;
 async function ensureAudioMode() {
   if (audioModeConfigured) return;
   try {
-    await Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      shouldDuckAndroid: true,
+    await setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldRouteThroughEarpiece: false,
     });
     audioModeConfigured = true;
   } catch {}
@@ -55,21 +60,23 @@ export function setSoundEnabled(v) {
   enabled = v;
 }
 
+// Har chaqiruv uchun yangi player yaratish — parallel jaranglash uchun
 export async function play(name) {
   if (!enabled) return;
   const src = safeRequire(name);
   if (!src) return; // fayl yo'q — jim
   try {
     await ensureAudioMode();
-    // Har safar yangi Sound instansiyasi — parallel jaranglash uchun
-    const { sound } = await Audio.Sound.createAsync(src, {
-      shouldPlay: true,
-      volume: 0.9,
-    });
-    // O'ynab bo'lgach avtomatik yuklashdan bo'shatamiz
-    sound.setOnPlaybackStatusUpdate((status) => {
+    const player = createAudioPlayer(src);
+    player.volume = 0.9;
+    player.play();
+    // Playback tugagach avtomatik yopish
+    const sub = player.addListener('playbackStatusUpdate', (status) => {
       if (status.didJustFinish) {
-        sound.unloadAsync().catch(() => {});
+        try {
+          sub.remove();
+          player.release();
+        } catch {}
       }
     });
   } catch {
@@ -77,7 +84,6 @@ export async function play(name) {
   }
 }
 
-// Qulay shortcut'lar
 export const eat = () => play('eat');
 export const death = () => play('death');
 export const record = () => play('record');
