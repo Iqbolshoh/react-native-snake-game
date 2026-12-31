@@ -73,14 +73,14 @@ All screenshots are real captures of the Expo web build at phone size (390 × 84
 
 ## 🕹 How to Play
 
-1. ▶️ Tap **O'YNASH** (Play) and pick a mode.
+1. ▶️ Tap **ÖYNAŞ** (Play) and pick a mode.
 2. ⏱ Wait for the 3-2-1 countdown; then the snake starts moving to the right.
 3. 👆 **Swipe** up, down, left or right anywhere on the board to turn. On the web build, press, drag and release the mouse.
 4. 🍎 Eat food to grow and score. Avoid walls, rocks and your own tail (depending on the mode).
 5. ⏸ Tap the pause button at any time to resume, restart or go back to the menu.
 6. 🔄 When the run ends, restart, share your score or return to the menu.
 
-> 🇺🇿 The in-game text is in Uzbek. The code and this README are in English.
+> 🇺🇿 The in-game text is in Uzbek, written in the new Latin alphabet (ö, ğ, ş, ç). The code and this README are in English.
 
 ## 📖 Game Rules
 

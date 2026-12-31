@@ -74,7 +74,7 @@ export default function MenuScreen({ onNavigate, best = 0 }) {
 
       <View style={styles.buttons}>
         <MenuButton
-          label="O'YNASH"
+          label="ÖYNAŞ"
           icon="▶️"
           variant="primary"
           onPress={() => onNavigate('modes')}
@@ -100,7 +100,7 @@ export default function MenuScreen({ onNavigate, best = 0 }) {
           onPress={() => onNavigate('leaderboard')}
         />
         <MenuButton
-          label="Do'kon"
+          label="Dökon"
           icon="🛒"
           onPress={() => onNavigate('shop')}
         />

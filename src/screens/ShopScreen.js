@@ -40,8 +40,8 @@ export default function ShopScreen({ onBack }) {
     const { ok, coins: newCoins } = await spendCoins(skin.price);
     if (!ok) {
       Alert.alert(
-        'Yetarli tanga yo\'q',
-        `Kerak: ${skin.price} 💰\nSizda: ${coins} 💰\n\nBir necha o'yin o'ynab tanga to'plang!`,
+        'Yetarli tanga yöq',
+        `Kerak: ${skin.price} 💰\nSizda: ${coins} 💰\n\nBir neça öyin öynab tanga töplang!`,
       );
       return;
     }
@@ -70,7 +70,7 @@ export default function ShopScreen({ onBack }) {
         >
           <Text style={styles.backText}>← Orqaga</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Do'kon</Text>
+        <Text style={styles.title}>Dökon</Text>
         <View style={styles.coinsPill}>
           <Text style={styles.coinsText}>💰 {coins}</Text>
         </View>
@@ -109,14 +109,14 @@ export default function ShopScreen({ onBack }) {
                   onPress={() => handleSelect(skin)}
                   style={styles.btnSelect}
                 >
-                  <Text style={styles.btnSelectText}>Tanlash</Text>
+                  <Text style={styles.btnSelectText}>Tanlaş</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   onPress={() => handleBuy(skin)}
                   style={styles.btnBuy}
                 >
-                  <Text style={styles.btnBuyText}>Sotib olish</Text>
+                  <Text style={styles.btnBuyText}>Sotib oliş</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -124,7 +124,7 @@ export default function ShopScreen({ onBack }) {
         })}
 
         <Text style={styles.hint}>
-          O'yin o'ynab tanga to'plang. Har 10 ochkoga 1 tanga + yutuqlardan bonus.
+          Öyin öynab tanga töplang. Har 10 oçkoga 1 tanga + yutuqlardan bonus.
         </Text>
       </ScrollView>
     </SafeAreaView>

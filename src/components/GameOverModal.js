@@ -53,7 +53,7 @@ export default function GameOverModal({
     tap();
     try {
       await Share.share({
-        message: `🐍 Snake Pro'da ${score} ochko oldim! Meni yengishga urinib ko'r! 🎮`,
+        message: `🐍 Snake Pro'da ${score} oçko oldim! Meni yengişga urinib kör! 🎮`,
       });
     } catch {}
   };
@@ -108,7 +108,7 @@ export default function GameOverModal({
               onRestart();
             }}
           >
-            <Text style={styles.btnPrimaryText}>🔄 Qayta boshlash</Text>
+            <Text style={styles.btnPrimaryText}>🔄 Qayta boşlaş</Text>
           </TouchableOpacity>
 
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -116,7 +116,7 @@ export default function GameOverModal({
               style={[styles.btn, styles.btnSecondary, { flex: 1 }]}
               onPress={handleShare}
             >
-              <Text style={styles.btnSecondaryText}>📤 Ulashish</Text>
+              <Text style={styles.btnSecondaryText}>📤 Ulaşiş</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.btn, styles.btnSecondary, { flex: 1 }]}

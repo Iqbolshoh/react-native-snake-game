@@ -37,8 +37,8 @@ export default function AboutScreen({ onBack }) {
 
         <View style={styles.card}>
           <Text style={styles.p}>
-            Bu o'yin React Native va Expo yordamida yaratildi. Ochiq kod, {' '}
-            har kim rivojlantirishga qo'shim qo'shishi mumkin.
+            Bu öyin React Native va Expo yordamida yaratildi. Oçiq kod, {' '}
+            har kim rivojlantirişga qöşim qöşişi mumkin.
           </Text>
         </View>
 
@@ -60,7 +60,7 @@ export default function AboutScreen({ onBack }) {
             }}
           >
             <Text style={styles.linkIcon}>📦</Text>
-            <Text style={styles.linkText}>GitHub — kodni ko'rish</Text>
+            <Text style={styles.linkText}>GitHub — kodni köriş</Text>
           </TouchableOpacity>
         </View>
 
