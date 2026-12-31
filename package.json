@@ -1,5 +1,5 @@
 {
-  "name": "snake-game",
+  "name": "react-native-snake-game",
   "version": "1.0.0",
   "main": "expo/AppEntry.js",
   "scripts": {
