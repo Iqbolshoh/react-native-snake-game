@@ -316,15 +316,18 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         return handleCollision(prev);
       }
 
-      // Self collision (ignored while ghost is active)
-      const selfHit =
-        cfg.dieOnSelf &&
-        !isActive(effects, 'ghost', now) &&
-        prev.some((s) => s.x === nx && s.y === ny);
-      if (selfHit) return handleCollision(prev);
-
       // Food check
       const eatenFood = foods.find((f) => f.x === nx && f.y === ny);
+
+      // Self collision (ignored while ghost is active). The tail cell is free
+      // to enter, because the tail moves away this tick unless the snake grows.
+      const body = eatenFood ? prev : prev.slice(0, -1);
+      const selfHit =
+        cfg.dieOnSelf &&
+        !isActive(effects, 'ghost', Date.now()) &&
+        body.some((s) => s.x === nx && s.y === ny);
+      if (selfHit) return handleCollision(prev);
+
       // Power-up check
       const eatenPU = powerups.find((p) => p.x === nx && p.y === ny);
 
@@ -588,6 +591,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     setPaused(false);
     setCountdown(true);
     setPopups([]);
+    setBursts([]);
     setTimeLeft(cfg.timeLimitSec);
     setCombo(1);
     isRecordRef.current = false;
@@ -650,8 +654,6 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       </View>
 
       <EffectsBar effects={effects} now={now} />
-
-      <ComboBadge multiplier={combo} />
 
       <GestureDetector gesture={pan}>
         <Animated.View
@@ -754,6 +756,8 @@ export default function GameScreen({ mode = 'classic', onExit }) {
               onDone={() => removeBurst(b.id)}
             />
           ))}
+
+          <ComboBadge multiplier={combo} />
         </Animated.View>
       </GestureDetector>
 
