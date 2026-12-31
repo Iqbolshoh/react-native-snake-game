@@ -25,9 +25,9 @@ export default function PauseMenu({ onResume, onRestart, onMenu }) {
       <View style={styles.panel}>
         <Text style={styles.title}>⏸ Pauza</Text>
         <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
-          <Item icon="▶️" label="Davom etish" onPress={onResume} />
-          <Item icon="🔄" label="Qayta boshlash" onPress={onRestart} />
-          <Item icon="🏠" label="Bosh menyuga" onPress={onMenu} danger />
+          <Item icon="▶️" label="Davom etiş" onPress={onResume} />
+          <Item icon="🔄" label="Qayta boşlaş" onPress={onRestart} />
+          <Item icon="🏠" label="Boş menyuga" onPress={onMenu} danger />
         </View>
       </View>
     </View>

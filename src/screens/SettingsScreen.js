@@ -57,12 +57,12 @@ export default function SettingsScreen({ onBack }) {
 
   const handleReset = () => {
     Alert.alert(
-      'Hammasini o\'chirishmi?',
-      'Best score, statistika va sozlamalar tozalanadi. Bekor qilib bo\'lmaydi.',
+      'Hammasini öçirişmi?',
+      'Best score, statistika va sozlamalar tozalanadi. Bekor qilib bölmaydi.',
       [
-        { text: 'Yo\'q', style: 'cancel' },
+        { text: 'Yöq', style: 'cancel' },
         {
-          text: 'Ha, o\'chir',
+          text: 'Ha, öçir',
           style: 'destructive',
           onPress: async () => {
             await resetAll();
@@ -94,7 +94,7 @@ export default function SettingsScreen({ onBack }) {
         <Text style={styles.section}>Umumiy</Text>
 
         <View style={styles.card}>
-          <Row title="🔊 Ovoz" subtitle="O'yin tovushlari">
+          <Row title="🔊 Ovoz" subtitle="Öyin tovuşlari">
             <Switch
               value={settings.sound}
               onValueChange={(v) => update({ sound: v })}
@@ -143,7 +143,7 @@ export default function SettingsScreen({ onBack }) {
             })}
           </View>
           <Text style={styles.hint}>
-            Ilon qanchalik tez harakatlanishi. Rekord uchun {' '}
+            Ilon qançalik tez harakatlanişi. Rekord uçun {' '}
             <Text style={{ color: colors.warning }}>Oddiy</Text> tavsiya etiladi.
           </Text>
         </View>
@@ -151,7 +151,7 @@ export default function SettingsScreen({ onBack }) {
         <Text style={styles.section}>Xavfli</Text>
         <View style={styles.card}>
           <TouchableOpacity onPress={handleReset} style={styles.dangerBtn}>
-            <Text style={styles.dangerText}>🗑 Barcha ma'lumotlarni o'chirish</Text>
+            <Text style={styles.dangerText}>🗑 Barça ma'lumotlarni öçiriş</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

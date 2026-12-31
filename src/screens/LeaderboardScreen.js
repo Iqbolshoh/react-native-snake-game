@@ -85,10 +85,10 @@ export default function LeaderboardScreen({ onBack }) {
           <View style={styles.empty}>
             <Text style={styles.emptyIcon}>🏆</Text>
             <Text style={styles.emptyText}>
-              Bu rejimda hali natijalar yo'q
+              Bu rejimda hali natijalar yöq
             </Text>
             <Text style={styles.emptySub}>
-              O'yinni boshlab birinchi natijani qo'ying!
+              Öyinni boşlab birinçi natijani qöying!
             </Text>
           </View>
         ) : (

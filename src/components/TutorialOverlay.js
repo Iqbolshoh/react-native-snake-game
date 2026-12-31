@@ -7,17 +7,17 @@ const STEPS = [
   {
     icon: '👆',
     title: 'Swipe qiling',
-    desc: 'Ekranda barmog\'ingizni tortib ilonni boshqaring: yuqori, past, chap, o\'ng',
+    desc: 'Ekranda barmoğingizni tortib ilonni boşqaring: yuqori, past, çap, öng',
   },
   {
     icon: '🍎',
     title: 'Olmalarni yeng',
-    desc: 'Har olma +1 ochko va ilon uzayadi. Rekordga intiling!',
+    desc: 'Har olma +1 oçko va ilon uzayadi. Rekordga intiling!',
   },
   {
     icon: '⚡',
-    title: 'Ehtiyot bo\'ling',
-    desc: 'Devor yoki o\'z tanangizga urilmang! O\'yin tugab qoladi.',
+    title: 'Ehtiyot böling',
+    desc: 'Devor yoki öz tanangizga urilmang! Öyin tugab qoladi.',
   },
 ];
 
@@ -50,12 +50,12 @@ export default function TutorialOverlay({ onDone }) {
 
         <TouchableOpacity style={styles.btn} onPress={next}>
           <Text style={styles.btnText}>
-            {isLast ? "Boshlaymiz! 🚀" : 'Keyingi →'}
+            {isLast ? "Boşlaymiz! 🚀" : 'Keyingi →'}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={onDone} style={styles.skip}>
-          <Text style={styles.skipText}>O'tkazib yuborish</Text>
+          <Text style={styles.skipText}>Ötkazib yuboriş</Text>
         </TouchableOpacity>
       </View>
     </View>

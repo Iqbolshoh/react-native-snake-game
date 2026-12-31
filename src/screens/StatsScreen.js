@@ -72,14 +72,14 @@ export default function StatsScreen({ onBack }) {
         <View style={styles.hero}>
           <Text style={styles.heroLabel}>REKORD SCORE</Text>
           <Text style={styles.heroValue}>{best}</Text>
-          <Text style={styles.heroSub}>🏆 shaxsiy eng yaxshi natija</Text>
+          <Text style={styles.heroSub}>🏆 şaxsiy eng yaxşi natija</Text>
         </View>
 
         <View style={styles.grid}>
           <StatCard
             icon="🎮"
             value={stats.gamesPlayed}
-            label="O'yin"
+            label="Öyin"
             color={colors.primary}
           />
           <StatCard
@@ -91,7 +91,7 @@ export default function StatsScreen({ onBack }) {
           <StatCard
             icon="💀"
             value={stats.totalDeaths}
-            label="O'lim soni"
+            label="Ölim soni"
             color={colors.warning}
           />
           <StatCard
@@ -103,20 +103,20 @@ export default function StatsScreen({ onBack }) {
           <StatCard
             icon="📈"
             value={avgScore}
-            label="O'rtacha score"
+            label="Örtaça score"
             color="#06b6d4"
           />
           <StatCard
             icon="🏅"
             value={best}
-            label="Eng yaxshi"
+            label="Eng yaxşi"
             color={colors.gold}
           />
         </View>
 
         {stats.gamesPlayed === 0 && (
           <Text style={styles.empty}>
-            Hali o'yin o'ynamagansiz. Boshlang! 🎮
+            Hali öyin öynamagansiz. Boşlang! 🎮
           </Text>
         )}
       </ScrollView>

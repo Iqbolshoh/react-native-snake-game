@@ -45,7 +45,7 @@ export default function AchievementsScreen({ onBack }) {
 
       <View style={styles.summary}>
         <View style={styles.summaryTop}>
-          <Text style={styles.summaryLabel}>OCHILGAN</Text>
+          <Text style={styles.summaryLabel}>OÇILGAN</Text>
           <Text style={styles.summaryCoins}>💰 {coins}</Text>
         </View>
         <Text style={styles.summaryValue}>
