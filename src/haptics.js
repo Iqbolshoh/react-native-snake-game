@@ -1,15 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import * as sound from './sound';
 
-// Yagona joyda boshqarish, settings.haptics=false bo'lsa o'chirish oson
+// Controlled in one place, so settings.haptics=false turns it off easily
 let enabled = true;
 
 export function setHapticsEnabled(v) {
   enabled = v;
 }
 
-// tap() — button bosishlarda ovoz + haptic. Ovoz sound.setSoundEnabled(false)
-// bo'lsa jim, haptic setHapticsEnabled(false) bo'lsa jim.
+// tap(): sound + haptic for button presses. The sound is muted by
+// sound.setSoundEnabled(false), the haptic by setHapticsEnabled(false).
 export function tap() {
   sound.button();
   if (!enabled) return;

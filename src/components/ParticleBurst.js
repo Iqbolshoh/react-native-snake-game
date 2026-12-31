@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
-// Bitta zarra
+// A single particle
 function Particle({ angle, distance, color, size, delay = 0, onDone }) {
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
@@ -55,9 +55,9 @@ function Particle({ angle, distance, color, size, delay = 0, onDone }) {
   );
 }
 
-// x, y — markaziy koordinatalar (board ichida)
-// color — zarra rangi
-// count — nechta zarra chiqadi
+// x, y: centre coordinates (inside the board)
+// color: particle colour
+// count: how many particles to emit
 export default function ParticleBurst({ x, y, color, count = 6, onDone }) {
   const doneRef = useRef(0);
   const handleDone = () => {

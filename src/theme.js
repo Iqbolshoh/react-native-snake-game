@@ -1,4 +1,4 @@
-// Design tokens — bir joyda saqlanadi, o'zgartirish oson
+// Design tokens: kept in one place so they are easy to change
 export const colors = {
   bg: '#0f172a',
   bgDeep: '#020617',

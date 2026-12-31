@@ -1,56 +1,56 @@
 import { colors } from '../theme';
 
-// Power-up turlari
-// duration=0 => bir martalik ta'sir (masalan shield, shrink)
-// duration>0 => vaqti chegaralangan ta'sir
+// Power-up types
+// duration=0 => one-off effect (e.g. shield, shrink)
+// duration>0 => timed effect
 export const POWERUP_TYPES = {
   speed: {
     emoji: '⚡',
     color: colors.warning,
-    duration: 5000,       // 5 sekundga tezlik oshadi
+    duration: 5000,       // faster for 5 seconds
     label: 'Speed',
-    speedMult: 0.6,       // 60% interval (tezroq)
+    speedMult: 0.6,       // 60% tick interval (faster)
   },
   slow: {
     emoji: '🐌',
     color: '#84cc16',
     duration: 5000,
     label: 'Slow-mo',
-    speedMult: 1.6,       // sekinlashadi (osonroq boshqarish)
+    speedMult: 1.6,       // slower (easier to steer)
   },
   shield: {
     emoji: '🛡',
     color: '#3b82f6',
-    duration: 0,          // ishlatilguncha turadi
+    duration: 0,          // lasts until used
     label: 'Shield',
   },
   ghost: {
     emoji: '👻',
     color: '#a78bfa',
     duration: 5000,
-    label: 'Ghost',       // o'zidan o'tib ketaveradi
+    label: 'Ghost',       // passes through its own body
   },
   magnet: {
     emoji: '🧲',
     color: '#f43f5e',
     duration: 6000,
-    label: 'Magnet',      // ovqat ilonga yaqinlashadi
+    label: 'Magnet',      // food drifts towards the snake
   },
   shrink: {
     emoji: '✂️',
     color: '#06b6d4',
     duration: 0,
-    label: 'Shrink',      // bir zumda ilonni yarim qiladi
+    label: 'Shrink',      // instantly halves the snake
   },
 };
 
-// Random tanlash — hammasi teng ehtimol
+// Random pick: all types are equally likely
 export function pickRandomPowerup() {
   const keys = Object.keys(POWERUP_TYPES);
   return keys[Math.floor(Math.random() * keys.length)];
 }
 
-// Aktiv effektlar to'plami uchun boshlang'ich holat
+// Initial state of the active effects
 export function createEmptyEffects() {
   return {
     shield: false,
@@ -61,7 +61,7 @@ export function createEmptyEffects() {
   };
 }
 
-// Hozirgi vaqt uchun aktivmi?
+// Is the effect active right now?
 export function isActive(effects, name, now) {
   if (name === 'shield') return effects.shield;
   const untilKey = name + 'Until';

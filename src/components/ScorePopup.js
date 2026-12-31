@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { colors } from '../theme';
 
-// Ekranda ma'lum joyda paydo bo'lib, yuqoriga suzib g'oyib bo'ladi
+// Appears at a given spot, floats up and fades out
 export default function ScorePopup({ x, y, value = '+1', color, onDone }) {
   const translateY = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;

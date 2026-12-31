@@ -22,7 +22,7 @@ const DEFAULT_STATS = {
   totalApples: 0,
   totalDeaths: 0,
   totalPlayTimeMs: 0,
-  bestScore: 0,           // score_10, score_25 kabi tekshiruvlar uchun
+  bestScore: 0,           // used by checks such as score_10 and score_25
 };
 
 // --- Best score ---
@@ -38,7 +38,7 @@ export async function getBest() {
 export async function saveBest(score) {
   try {
     await AsyncStorage.setItem(KEYS.BEST, String(score));
-    // stats.bestScore ni ham yangilaymiz (achievements tekshiruvi uchun)
+    // Keep stats.bestScore in sync too (used by achievement checks)
     const stats = await getStats();
     if (score > (stats.bestScore || 0)) {
       stats.bestScore = score;
@@ -158,7 +158,7 @@ export async function getOwnedSkins() {
   try {
     const raw = await AsyncStorage.getItem(KEYS.OWNED_SKINS);
     const owned = raw ? JSON.parse(raw) : [];
-    // Klassik doim bepul
+    // The classic skin is always free
     if (!owned.includes('classic')) owned.push('classic');
     return owned;
   } catch {
@@ -192,7 +192,7 @@ export async function setActiveSkin(id) {
   } catch {}
 }
 
-// Coins spend (yetarli bo'lsagina)
+// Spend coins (only when there are enough)
 export async function spendCoins(amount) {
   try {
     const cur = await getCoins();

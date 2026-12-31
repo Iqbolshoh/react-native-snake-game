@@ -1,14 +1,14 @@
 import { colors } from '../theme';
 
-// Ovqat turlari — har birining o'ziga xos vizual va ta'siri bor
+// Food types: each has its own look and effect
 export const FOOD_TYPES = {
   apple: {
     emoji: '🍎',
     color: colors.danger,
     score: 1,
     growBy: 1,
-    ttl: 0,        // 0 = cheksiz
-    weight: 100,   // spawn ehtimoli
+    ttl: 0,        // 0 = never expires
+    weight: 100,   // spawn weight
     glow: 6,
   },
   gold: {
@@ -16,7 +16,7 @@ export const FOOD_TYPES = {
     color: colors.gold,
     score: 5,
     growBy: 2,
-    ttl: 8000,     // 8 sekund
+    ttl: 8000,     // 8 seconds
     weight: 15,
     glow: 14,
   },
@@ -25,13 +25,13 @@ export const FOOD_TYPES = {
     color: '#22d3ee',
     score: 10,
     growBy: 3,
-    ttl: 6000,     // 6 sekund
+    ttl: 6000,     // 6 seconds
     weight: 5,
     glow: 18,
   },
 };
 
-// Bonus ovqat turini tanlaydi (weighted random, faqat non-apple)
+// Picks a bonus food type (weighted random, never an apple)
 export function pickBonusFoodType() {
   const bonuses = [
     { type: 'gold', w: FOOD_TYPES.gold.weight },
