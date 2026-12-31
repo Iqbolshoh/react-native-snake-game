@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Snake Pro",
-    "slug": "snake-game",
+    "slug": "react-native-snake-game",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
