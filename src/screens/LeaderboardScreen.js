@@ -50,6 +50,7 @@ export default function LeaderboardScreen({ onBack }) {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.tabsScroll}
         contentContainerStyle={styles.tabs}
       >
         {GAME_MODES.map((m) => {
@@ -121,6 +122,8 @@ export default function LeaderboardScreen({ onBack }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  // Without flexGrow: 0 the horizontal tab strip grows to half the screen.
+  tabsScroll: { flexGrow: 0 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -67,9 +67,9 @@ All screenshots are real captures of the Expo web build at phone size (390 × 84
 | :---: | :---: | :---: |
 | <img src="./screenshots/achievements.png" width="240" alt="Achievements"> | <img src="./screenshots/shop.png" width="240" alt="Skin shop"> | <img src="./screenshots/stats.png" width="240" alt="Statistics"> |
 
-| Settings | About |
-| :---: | :---: |
-| <img src="./screenshots/settings.png" width="240" alt="Settings"> | <img src="./screenshots/about.png" width="240" alt="About"> |
+| Leaderboard | Settings | About |
+| :---: | :---: | :---: |
+| <img src="./screenshots/leaderboard.png" width="240" alt="Leaderboard"> | <img src="./screenshots/settings.png" width="240" alt="Settings"> | <img src="./screenshots/about.png" width="240" alt="About"> |
 
 ## 🕹 How to Play
 
