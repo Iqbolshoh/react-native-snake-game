@@ -1,5 +1,5 @@
-// Yutuqlar ro'yxati.
-// check(stats, gameCtx) — funksiya joriy holat asosida qulflanganmi/ochilganmi hal qiladi
+// Achievement list.
+// check(stats, gameCtx) decides from the current state whether it is unlocked
 // gameCtx: {score, apples, mode, comboMax, powerupsUsed, timeAliveMs}
 export const ACHIEVEMENTS = [
   {
@@ -100,7 +100,7 @@ export const ACHIEVEMENTS = [
   },
 ];
 
-// Ochilgan yutuqlarni tekshirib, yangilarni qaytaradi
+// Checks every locked achievement and returns the newly unlocked ones
 export function evaluate(stats, gameCtx, unlockedIds) {
   const unlocked = new Set(unlockedIds || []);
   const newly = [];

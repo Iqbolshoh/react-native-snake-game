@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { FOOD_TYPES } from '../game/foods';
 
-// Ovqat rendering — pulsatsiya bilan, TTL bo'lsa progress halqasi bilan
+// Renders a food item: pulsing, and fading out when it has a TTL
 export default function FoodItem({ food, cell, padding, now }) {
   const info = FOOD_TYPES[food.type];
   const pulse = useRef(new Animated.Value(1)).current;
@@ -24,7 +24,7 @@ export default function FoodItem({ food, cell, padding, now }) {
     ).start();
   }, []);
 
-  // TTL bor bo'lsa — qolgan vaqtga qarab shaffoflik
+  // With a TTL: opacity follows the remaining time
   let ttlOpacity = 1;
   if (food.expiresAt > 0) {
     const left = food.expiresAt - now;

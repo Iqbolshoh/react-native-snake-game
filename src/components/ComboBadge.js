@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { colors, radius } from '../theme';
 
-// Kombo darajasiga qarab rang o'zgaradi
+// The colour changes with the combo level
 const COLOR_TIERS = [
   { min: 2, color: '#facc15', label: 'x2 COMBO' },
   { min: 3, color: '#fb923c', label: 'x3 COMBO!' },

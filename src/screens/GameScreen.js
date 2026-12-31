@@ -46,7 +46,7 @@ import ParticleBurst from '../components/ParticleBurst';
 import BoardGrid from '../components/BoardGrid';
 import FoodItem from '../components/FoodItem';
 
-// --- Konstantalar ---
+// --- Constants ---
 const COLS = 17;
 const ROWS = 24;
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -74,16 +74,16 @@ const DIFFICULTY_SPEED = {
   hard: { start: 140, min: 55 },
 };
 
-// Bonus food spawn shansi (har olma yeyilganda tekshiriladi)
+// Bonus food spawn chance (rolled on every bite)
 const BONUS_FOOD_CHANCE = 0.25;   // 25%
-// Power-up spawn shansi (har olma yeyilganda)
+// Power-up spawn chance (rolled on every bite)
 const POWERUP_CHANCE = 0.18;      // 18%
-// Kombo: navbatdagi olma bu vaqt ichida yeyilsa multiplier oshadi
+// Combo: eating again within this window raises the multiplier
 const COMBO_WINDOW_MS = 2500;
 const MAX_COMBO = 8;
 
-// --- Yordamchi funksiyalar ---
-// Ikki hex rangni t (0..1) bo'yicha aralashtiradi
+// --- Helpers ---
+// Mixes two hex colours by t (0..1)
 function blend(a, b, t) {
   const pa = hexToRgb(a);
   const pb = hexToRgb(b);
@@ -113,11 +113,11 @@ function randCell(exclude = []) {
   return { x: 0, y: 0 };
 }
 
-// Magnet effekti: eng yaqin ovqatga bir katak "tortish"
+// Magnet effect: pull a food item one cell towards the head
 function stepToward(pos, targetHead) {
   const dx = Math.sign(targetHead.x - pos.x);
   const dy = Math.sign(targetHead.y - pos.y);
-  // Tasodifiy tanlash: gorizontalmi yoki vertikalmi (ikkalasidan biri)
+  // Move along the axis with the larger distance
   if (Math.abs(targetHead.x - pos.x) > Math.abs(targetHead.y - pos.y)) {
     return { x: pos.x + dx, y: pos.y };
   }
@@ -131,7 +131,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const [obstacles, setObstacles] = useState(() =>
     generateObstacles(mode, COLS, ROWS, INITIAL_SNAKE),
   );
-  // Ovqatlar ro'yxati (asosiy + bonus)
+  // Food on the board (main apple + bonus)
   const [foods, setFoods] = useState(() => [
     {
       id: 'main',
@@ -140,9 +140,9 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       expiresAt: 0,
     },
   ]);
-  // Maydondagi power-up'lar
+  // Power-ups on the board
   const [powerups, setPowerups] = useState([]);
-  // Aktiv effektlar
+  // Active effects
   const [effects, setEffects] = useState(createEmptyEffects());
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(0);
@@ -163,7 +163,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
   const applesRef = useRef(0);
   const shakeAnim = useRef(new Animated.Value(0)).current;
 
-  // Kombo tizimi
+  // Combo system
   const [combo, setCombo] = useState(1);
   const lastEatRef = useRef(0);
   const comboMaxRef = useRef(1);
@@ -179,14 +179,14 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     [obstacles],
   );
 
-  // Now taymer (effektlar UI'sini yangilash uchun)
+  // Clock tick (refreshes the effects UI)
   useEffect(() => {
     if (paused || gameOver || countdown) return;
     const id = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(id);
   }, [paused, gameOver, countdown]);
 
-  // Kombo timer — oxirgi olma yeyilganidan beri COMBO_WINDOW_MS o'tsa reset
+  // Combo timer: reset once COMBO_WINDOW_MS has passed since the last bite
   useEffect(() => {
     if (combo <= 1) return;
     if (paused || gameOver || countdown) return;
@@ -195,7 +195,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     }
   }, [now, combo, paused, gameOver, countdown]);
 
-  // Sozlamalarni o'qish
+  // Load the settings
   useEffect(() => {
     (async () => {
       const s = await getSettings();
@@ -208,7 +208,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     })();
   }, []);
 
-  // Rekord
+  // Record
   useEffect(() => {
     if (score > best) {
       if (!isRecordRef.current && score > 0) isRecordRef.current = true;
@@ -224,7 +224,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     return () => clearInterval(id);
   }, [gameOver, paused, countdown, foods, powerups, speed, mode, obstacles, effects]);
 
-  // Time Attack taymer
+  // Time Attack timer
   useEffect(() => {
     if (cfg.timeLimitSec === 0) return;
     if (gameOver || paused || countdown) return;
@@ -236,10 +236,10 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     return () => clearTimeout(id);
   }, [timeLeft, paused, countdown, gameOver, cfg.timeLimitSec]);
 
-  // Bonus foodlarni TTL bo'yicha tozalash + magnet harakati
-  // MUHIM: agar hech nima o'zgarmasa AYNAN o'sha reference'ni qaytarish kerak,
-  // aks holda foods deps'da bo'lgan game loop effect'i har 100ms'da qayta ishga
-  // tushib, tick hech qachon fire bo'lolmaydi (ilon qimirlamaydi).
+  // Drop expired bonus food + magnet movement
+  // IMPORTANT: return the SAME reference when nothing changed; otherwise the
+  // game loop effect (which depends on foods) restarts every 100 ms and the
+  // tick never fires (the snake stops moving).
   useEffect(() => {
     if (paused || gameOver || countdown) return;
     const nowMs = Date.now();
@@ -253,7 +253,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       return filtered.length === prev.length ? prev : filtered;
     });
 
-    // Magnit ta'siri: bonus ovqatlar boshga 1 katak yaqinlashadi
+    // Magnet: bonus food moves one cell towards the head
     if (isActive(effects, 'magnet', now) && snake[0]) {
       setFoods((prev) => {
         let changed = false;
@@ -290,7 +290,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       id: 'pu-' + Date.now(),
       type,
       ...randCell(banned),
-      expiresAt: Date.now() + 8000, // maydonda 8s turadi
+      expiresAt: Date.now() + 8000, // stays on the board for 8 s
     };
   };
 
@@ -316,16 +316,16 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         return handleCollision(prev);
       }
 
-      // O'ziga urilish (ghost aktiv bo'lsa e'tibor bermaydi)
+      // Self collision (ignored while ghost is active)
       const selfHit =
         cfg.dieOnSelf &&
         !isActive(effects, 'ghost', now) &&
         prev.some((s) => s.x === nx && s.y === ny);
       if (selfHit) return handleCollision(prev);
 
-      // Ovqat tekshirish
+      // Food check
       const eatenFood = foods.find((f) => f.x === nx && f.y === ny);
-      // Power-up tekshirish
+      // Power-up check
       const eatenPU = powerups.find((p) => p.x === nx && p.y === ny);
 
       let growBy = 0;
@@ -337,7 +337,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         sound.eat();
         applesRef.current += 1;
 
-        // --- Kombo hisoblash ---
+        // --- Combo calculation ---
         const nowMs = Date.now();
         const withinWindow = nowMs - lastEatRef.current <= COMBO_WINDOW_MS;
         lastEatRef.current = nowMs;
@@ -377,10 +377,10 @@ export default function GameScreen({ mode = 'classic', onExit }) {
           },
         ]);
 
-        // Ovqatlarni yangilash
+        // Update the food list
         setFoods((prev) => {
           let updated = prev.filter((f) => f.id !== eatenFood.id);
-          // Asosiy olma yeyilsa — yangisi tug'iladi
+          // When the main apple is eaten, a new one spawns
           if (eatenFood.id === 'main') {
             const banned = [...newSnake, ...obstacles, ...powerups, ...updated];
             updated.push({
@@ -390,7 +390,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
               expiresAt: 0,
             });
           }
-          // Bonus food spawn (kam ehtimol)
+          // Bonus food spawn (less likely)
           if (
             Math.random() < BONUS_FOOD_CHANCE &&
             !updated.some((f) => f.type !== 'apple')
@@ -415,17 +415,14 @@ export default function GameScreen({ mode = 'classic', onExit }) {
         setPowerups((prev) => prev.filter((p) => p.id !== eatenPU.id));
       }
 
-      // Growth: normalda faqat asosiy olma yesa. Growth bilan tail'ni hisoblash:
-      // newSnake allaqachon 1 dona uzun bo'ldi (headni qo'shdik).
-      // Agar hech narsa yemasa yoki growBy=0, tail'ni tashlaymiz.
-      // Agar growBy>0 bo'lsa, tailni saqlaymiz (bir marta o'sish),
-      // qolgan (growBy-1) ta o'sish keyingi tick'larda amalga oshirilishi kerak.
-      // Hozircha soddalik uchun: butun growBy'ni hozir olamiz — bir necha
-      // segment darrov qo'shiladi (bosh joyida turadi, o'sish tail'da).
+      // Growth: newSnake is already one cell longer (the new head was added).
+      // Nothing eaten (growBy = 0): drop the tail.
+      // growBy > 0: keep the tail and, for simplicity, add the remaining
+      // (growBy - 1) segments right away as copies of the tail.
       if (growBy === 0) {
         newSnake.pop();
       } else {
-        // Extra o'sish uchun tail'ni bir nechta marta takrorlaymiz
+        // Duplicate the tail for the extra growth
         const tail = newSnake[newSnake.length - 1];
         for (let i = 1; i < growBy; i++) newSnake.push({ ...tail });
       }
@@ -433,12 +430,12 @@ export default function GameScreen({ mode = 'classic', onExit }) {
     });
   }, [mode, foods, powerups, obstacles, obstacleSet, cfg, effects, now]);
 
-  // Qalqon aktiv bo'lsa — birinchi urilishni yutadi
+  // An active shield absorbs the first crash
   const handleCollision = (prev) => {
     if (effects.shield) {
       setEffects((e) => ({ ...e, shield: false }));
       haptics.tap();
-      return prev; // ilon joyidan qimirlamaydi
+      return prev; // the snake stays where it is
     }
     endGame();
     return prev;
@@ -484,7 +481,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
           next.magnetUntil = nowMs + info.duration;
           break;
         case 'shrink':
-          // Ilonni yarim uzunligiga tushirish (kamida 3 segment qoladi)
+          // Cut the snake to half its length (at least 3 segments remain)
           setSnake((s) => {
             const half = Math.max(3, Math.floor(s.length / 2));
             return s.slice(0, half);
@@ -504,7 +501,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       haptics.record();
       sound.record();
     }
-    // Screen shake animatsiyasi
+    // Screen shake animation
     Animated.sequence([
       Animated.timing(shakeAnim, { toValue: 12, duration: 40, useNativeDriver: true }),
       Animated.timing(shakeAnim, { toValue: -12, duration: 40, useNativeDriver: true }),
@@ -523,12 +520,12 @@ export default function GameScreen({ mode = 'classic', onExit }) {
       totalPlayTimeMs: durationMs,
     });
 
-    // Leaderboard (score > 0 bo'lsagina)
+    // Leaderboard (only when score > 0)
     if (score > 0) {
       await addToLeaderboard(mode, { score, apples: applesRef.current });
     }
 
-    // Baseline coins: 1 coin har 10 ochkoga
+    // Base coins: 1 coin per 10 points
     const baseCoins = Math.floor(score / 10);
     if (baseCoins > 0) await addCoins(baseCoins);
 
@@ -663,7 +660,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             { marginTop: spacing.sm, transform: [{ translateX: shakeAnim }] },
           ]}
         >
-          {/* Grid fon */}
+          {/* Grid background */}
           <BoardGrid cols={COLS} rows={ROWS} cell={CELL} padding={BOARD_PADDING} />
 
           {obstacles.map((o, i) => (
@@ -679,7 +676,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             />
           ))}
 
-          {/* Barcha ovqatlar (pulsatsiya bilan) */}
+          {/* All food items (pulsing) */}
           {foods.map((f) => (
             <FoodItem
               key={f.id}
@@ -690,7 +687,7 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             />
           ))}
 
-          {/* Power-up'lar */}
+          {/* Power-ups */}
           {powerups.map((p) => {
             const info = POWERUP_TYPES[p.type];
             return (
@@ -710,10 +707,10 @@ export default function GameScreen({ mode = 'classic', onExit }) {
             );
           })}
 
-          {/* Ilon — gradient (bosh yorqin, dumga qarab qorayadi) */}
+          {/* Snake: gradient (bright head, darker towards the tail) */}
           {snake.map((seg, i) => {
             const ghost = isActive(effects, 'ghost', now);
-            // Gradient: 0 (bosh) → 1 (dum). Ranglararо interpolatsiya.
+            // Gradient: 0 (head) → 1 (tail), interpolated between colours.
             const t = Math.min(1, i / Math.max(8, snake.length - 1));
             const shade = 1 - t * 0.55; // 1.0 → 0.45
             const bg = i === 0 ? skin.head : blend(skin.body, skin.tail, t * 0.7);

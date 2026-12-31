@@ -1,5 +1,5 @@
-// Ilon skinlari — do'konda sotib olinadi va tanlanadi
-// gradient: [headColor, tailColor] — GameScreen'dagi blend() ishlatadi
+// Snake skins: bought and selected in the shop
+// head/body/tail colours feed blend() in GameScreen
 export const SKINS = {
   classic: {
     id: 'classic',
@@ -7,7 +7,7 @@ export const SKINS = {
     head: '#4ade80',
     body: '#22c55e',
     tail: '#020617',
-    price: 0,             // bepul
+    price: 0,             // free
     icon: '💚',
   },
   gold: {

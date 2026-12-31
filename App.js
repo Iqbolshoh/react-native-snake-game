@@ -21,7 +21,7 @@ import { setSoundEnabled } from './src/sound';
 const TUTORIAL_KEY = '@snake:tutorialSeen';
 
 export default function App() {
-  const [screen, setScreen] = useState('menu'); // menu|modes|game|settings|stats|about|achievements|shop
+  const [screen, setScreen] = useState('menu'); // menu|modes|game|settings|stats|about|achievements|shop|leaderboard
   const [mode, setMode] = useState('classic');
   const [best, setBest] = useState(0);
   const [showTutorial, setShowTutorial] = useState(false);

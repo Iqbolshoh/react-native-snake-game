@@ -1,8 +1,8 @@
-// Ovoz menejeri (expo-audio)
-// Fayllar hali assets/sounds/ ga qo'yilmagan bo'lsa ham crash bo'lmaydi —
-// require() ni try/catch bilan o'raymiz va bo'sh no-op qaytaramiz.
+// Sound manager (expo-audio)
+// A missing file in assets/sounds/ must never crash the app, so every
+// require() is wrapped in try/catch and falls back to a silent no-op.
 //
-// FOYDALANUVCHI KEYIN QO'SHISHI KERAK:
+// Optional higher-quality MP3 files (they win over the bundled WAVs):
 //   assets/sounds/eat.mp3
 //   assets/sounds/death.mp3
 //   assets/sounds/record.mp3
@@ -16,8 +16,8 @@ import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 let enabled = true;
 
 function safeRequire(name) {
-  // Har bir tovush uchun avval .mp3, keyin .wav ni sinab ko'ramiz
-  // (foydalanuvchi MP3 qo'shsa avtomatik ustunlik beriladi)
+  // Try .mp3 first, then .wav for every sound
+  // (an added MP3 automatically takes priority)
   try {
     switch (name) {
       case 'eat':
@@ -43,7 +43,7 @@ function safeRequire(name) {
   }
 }
 
-// Audio mode ni bir marta sozlaymiz — silent modda ham ishlashi uchun
+// Configure the audio mode once so sounds play even in silent mode
 let audioModeConfigured = false;
 async function ensureAudioMode() {
   if (audioModeConfigured) return;
@@ -60,17 +60,17 @@ export function setSoundEnabled(v) {
   enabled = v;
 }
 
-// Har chaqiruv uchun yangi player yaratish — parallel jaranglash uchun
+// Create a new player per call so sounds can overlap
 export async function play(name) {
   if (!enabled) return;
   const src = safeRequire(name);
-  if (!src) return; // fayl yo'q — jim
+  if (!src) return; // no file: stay silent
   try {
     await ensureAudioMode();
     const player = createAudioPlayer(src);
     player.volume = 0.9;
     player.play();
-    // Playback tugagach avtomatik yopish
+    // Release the player once playback finishes
     const sub = player.addListener('playbackStatusUpdate', (status) => {
       if (status.didJustFinish) {
         try {
@@ -80,7 +80,7 @@ export async function play(name) {
       }
     });
   } catch {
-    // Ovoz muvaffaqiyatsiz — o'yin davom etsin
+    // Sound failed: keep the game running
   }
 }
 
