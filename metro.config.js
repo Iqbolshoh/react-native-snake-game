@@ -1,9 +1,9 @@
-// Metro bundler sozlamasi — WAV faylini asset sifatida qo'llab-quvvatlash
+// Metro bundler config: accept WAV (and other audio) files as assets
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
-// Default'ga wav va boshqa audio kengaytmalar qo'shamiz
+// Add wav and other audio extensions to the default asset list
 config.resolver.assetExts = [
   ...config.resolver.assetExts,
   'wav',
