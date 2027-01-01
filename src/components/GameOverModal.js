@@ -53,7 +53,7 @@ export default function GameOverModal({
     tap();
     try {
       await Share.share({
-        message: `🐍 Snake Pro'da ${score} oçko oldim! Meni yengişga urinib kör! 🎮`,
+        message: `🐍 Snake Pro öyinida ${score} oçko oldim! Meni yengişga urinib kör! 🎮`,
       });
     } catch {}
   };

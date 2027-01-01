@@ -9,7 +9,7 @@
 //   assets/sounds/powerup.mp3
 //   assets/sounds/button.mp3
 //
-// Bepul manba: https://pixabay.com/sound-effects/  yoki  https://freesound.org
+// Free sources: https://pixabay.com/sound-effects/  or  https://freesound.org
 
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 
